@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MYWIFEUI — Kafka (Honkai: Star Rail) Material 3 Desktop for Hyprland</title>
+  <meta name="description" content="MYWIFEUI is a Kafka-themed Material 3 desktop for Hyprland with dynamic colors from Kafka wallpapers, a dynamic island with synced lyrics, quick settings panel with GPU screen recorder, and a 3D showcase.">
+  <meta name="theme-color" content="#1d1012">
+  <script>document.documentElement.classList.add("js");</script>
+  <meta property="og:title" content="MYWIFEUI — Kafka Material 3 Desktop for Hyprland">
+  <meta property="og:description" content="Kafka from Honkai: Star Rail themed Material 3 desktop with dynamic colors, dynamic island, quick settings, and GPU screen recorder.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/img/island.webp">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%231d1012'/%3E%3Crect x='12' y='19' width='40' height='26' rx='13' fill='%23ffb2bf'/%3E%3Ccircle cx='24' cy='32' r='5' fill='%23660028'/%3E%3Crect x='34' y='29' width='12' height='6' rx='3' fill='%23660028'/%3E%3C/svg%3E">
+  <link rel="preload" href="assets/fonts/InterVariable.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<svg class="svg-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .5C5.73.5.5 5.73.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.66.41.36.78 1.06.78 2.14 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5Z"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.6 8.9a13.8 13.8 0 0 1 18.8 0"/><path d="M5.9 12.4a9.2 9.2 0 0 1 12.2 0"/><path d="M9.1 15.8a4.6 4.6 0 0 1 5.8 0"/><circle cx="12" cy="19" r="1.2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M3.5 3.5l17 17"/><path d="M3.2 9.4a13.6 13.6 0 0 1 4-2.6"/><path d="M11 6.3a13.9 13.9 0 0 1 10.4 3.1"/><path d="M6.4 12.8a9.1 9.1 0 0 1 2.2-1.4"/><path d="M11.4 10.6a9.1 9.1 0 0 1 6.7 1.8"/><path d="M9.9 16.1a4.5 4.5 0 0 1 3.6-.4"/><circle cx="12" cy="19" r="1.2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-bluetooth" viewBox="0 0 24 24"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9.5h3l4-3.5v12l-4-3.5H4z"/><path d="M14.8 9a4.4 4.4 0 0 1 0 6"/><path d="M17.6 6.4a8.2 8.2 0 0 1 0 11.2"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.6"/><path d="M12 2.8V5M12 19v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.8 12H5M19 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></symbol>
+  <symbol id="i-battery" viewBox="0 0 24 24"><rect x="2.8" y="7.2" width="16.4" height="9.6" rx="2.8"/><path d="M21.5 10.4v3.2"/><rect x="5.4" y="9.8" width="10.2" height="4.4" rx="1.2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5z"/><path d="M10 21h4"/></symbol>
+  <symbol id="i-record" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="4.3" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-record-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3M9 21h6"/></symbol>
+  <symbol id="i-mic-off" viewBox="0 0 24 24"><path d="M4 4l16 16"/><path d="M9 9v2a3 3 0 0 0 4.5 2.6"/><path d="M15 10.5V6a3 3 0 0 0-5.6-1.5"/><path d="M5.5 11.5a6.5 6.5 0 0 0 10.4 5.2"/><path d="M12 18v3M9 21h6"/></symbol>
+  <symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9.5h3l4-3.5v12l-4-3.5H4z"/><path d="M14.8 9a4.4 4.4 0 0 1 0 6"/><path d="M17.6 6.4a8.2 8.2 0 0 1 0 11.2"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.8" y="5" width="3.6" height="14" rx="1.4" fill="currentColor" stroke="none"/><rect x="13.6" y="5" width="3.6" height="14" rx="1.4" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.8c0-.8.9-1.3 1.6-.9l9.2 5.5c.7.4.7 1.4 0 1.8l-9.2 5.5c-.7.4-1.6-.1-1.6-.9z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2.4" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 6v12"/><path d="M18.5 6.8v10.4c0 .8-.9 1.3-1.6.8l-7.7-5.2c-.6-.4-.6-1.2 0-1.6l7.7-5.2c.7-.5 1.6 0 1.6.8z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M18 6v12"/><path d="M5.5 6.8v10.4c0 .8.9 1.3 1.6.8l7.7-5.2c.6-.4.6-1.2 0-1.6L7.1 6c-.7-.5-1.6 0-1.6.8z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.6l4.4 4.4L19 7.4"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5v-2a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></symbol>
+  <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2.2-.9 2.2-2 0-.6-.3-1.1-.6-1.5-.3-.4-.6-.8-.6-1.3 0-1.1.9-2 2-2H16a5 5 0 0 0 5-5c0-3.4-4-6.2-9-6.2z"/><circle cx="7.8" cy="11" r="1.1" fill="currentColor" stroke="none"/><circle cx="10.2" cy="7.3" r="1.1" fill="currentColor" stroke="none"/><circle cx="14.6" cy="7.5" r="1.1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12l9 5 9-5"/><path d="M3 16l9 5 9-5"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M18.5 7H20M4 17h2M10.5 17H20"/><circle cx="15.8" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></symbol>
+  <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M11 3l1.6 4.7L17.3 9.3l-4.7 1.6L11 15.6l-1.6-4.7L4.7 9.3l4.7-1.6z"/><path d="M18.4 14.6l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></symbol>
+  <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 10l2.5 2L7 14M12.5 14H16"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 8.9"/><path d="M4.5 4.5v4.4h4.4"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 2.8v5.4c0 4.3-2.9 7.7-7 9.3-4.1-1.6-7-5-7-9.3V5.8z"/><path d="M8.8 12l2.2 2.2 4.2-4.4"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5A2.5 2.5 0 0 1 4 20.5z"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+</svg>
+
+<header class="nav" id="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#top" aria-label="MYWIFEUI home">
+      <span class="brand-mark" aria-hidden="true"><span></span></span>
+      <span>MYWIFEUI</span>
+    </a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#motion">Motion</a>
+      <a href="#island">Island</a>
+      <a href="#quick-settings">Quick settings</a>
+      <a href="#showcase">3D showcase</a>
+      <a href="#install">Install</a>
+    </nav>
+    <div class="nav-actions">
+      <a class="nav-github" href="https://github.com/nopvi/MYWIFEUI" target="_blank" rel="noopener">
+        <svg class="icon" aria-hidden="true"><use href="#i-github"></use></svg>
+        <span>GitHub</span>
+      </a>
+      <button class="icon-btn nav-toggle" id="nav-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu">
+        <svg class="icon" aria-hidden="true"><use href="#i-menu"></use></svg>
+      </button>
+    </div>
+  </div>
+  <div class="mobile-menu" id="mobile-menu">
+    <a href="#motion">Motion</a>
+    <a href="#island">Dynamic island</a>
+    <a href="#quick-settings">Quick settings</a>
+    <a href="#showcase">3D showcase</a>
+    <a href="#install">Install</a>
+    <a href="https://github.com/nopvi/MYWIFEUI" target="_blank" rel="noopener">GitHub <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+  </div>
+</header>
+
+<main>
+
+<!-- ============================== HERO ============================== -->
+<section class="hero" id="top">
+  <div class="hero-bg" aria-hidden="true"></div>
+  <div class="hero-blob blob-a" aria-hidden="true"></div>
+  <div class="hero-blob blob-b" aria-hidden="true"></div>
+  <div class="container hero-inner">
+    <div class="hero-copy">
+      <span class="eyebrow reveal"><span class="eyebrow-dot"></span>Kafka · Honkai: Star Rail · Hyprland · Arch Linux</span>
+      <h1 class="reveal" style="--delay:60ms">A desktop that <span class="grad">breathes</span> like Kafka.</h1>
+      <p class="hero-lede reveal" style="--delay:120ms">MYWIFEUI is a Kafka-themed Material 3 dark desktop for Hyprland: palette extracted from Kafka wallpapers, a dynamic island with synced lyrics, quick settings with a GPU screen recorder, and motion tuned to Material 3 tokens.</p>
+      <div class="hero-cta reveal" style="--delay:180ms">
+        <a class="btn btn-primary" href="#install">
+          <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+          Install MYWIFEUI
+        </a>
+        <a class="btn btn-outline" href="#showcase">
+          <svg class="icon" aria-hidden="true"><use href="#i-cube"></use></svg>
+          Explore 3D showcase
+        </a>
+      </div>
+      <ul class="hero-chips reveal" style="--delay:240ms">
+        <li><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>MIT licensed</li>
+        <li><svg class="icon" aria-hidden="true"><use href="#i-sparkles"></use></svg>Hyprland 0.57+ Lua</li>
+        <li><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>GTK4 layer-shell</li>
+      </ul>
+    </div>
+
+    <div class="hero-visual reveal" style="--delay:140ms">
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="desktop-frame" id="hero-frame">
+        <div class="frame-screen">
+          <img class="hero-slide active" data-slide="0" src="assets/img/island.webp" alt="MYWIFEUI desktop with the dynamic island expanded and synced lyrics" width="1600" height="900" fetchpriority="high">
+          <img class="hero-slide" data-slide="1" src="assets/img/recorder.webp" alt="Quick settings with GPU Screen Recorder active, audio source choices and the floating pause and stop bar" width="1600" height="900" loading="lazy">
+          <img class="hero-slide" data-slide="2" src="assets/img/quick-settings.webp" alt="Material 3 quick settings panel with Wi-Fi, Bluetooth, sound, display, battery, Do Not Disturb and screen recorder tiles" width="1600" height="900" loading="lazy">
+          <img class="hero-slide" data-slide="3" src="assets/img/desktop.webp" alt="Clean MYWIFEUI desktop with Kafka wallpaper, Waybar and compact clock island" width="1600" height="900" loading="lazy">
+        </div>
+      </div>
+      <div class="hero-tabs" role="tablist" aria-label="Desktop captures">
+        <button class="hero-tab active" role="tab" aria-selected="true" data-target="0">Dynamic island</button>
+        <button class="hero-tab" role="tab" aria-selected="false" data-target="1">Screen recorder</button>
+        <button class="hero-tab" role="tab" aria-selected="false" data-target="2">Quick settings</button>
+        <button class="hero-tab" role="tab" aria-selected="false" data-target="3">Desktop</button>
+      </div>
+      <p class="hero-caption">Real captures from the live desktop · 1920 × 1080</p>
+    </div>
+  </div>
+  <a class="hero-scroll" href="#motion" aria-label="Scroll to motion section">
+    <span></span>
+  </a>
+</section>
+
+<!-- ============================== MOTION ============================== -->
+<section class="section" id="motion">
+  <div class="container">
+    <div class="section-head reveal">
+      <span class="eyebrow">Material 3 motion</span>
+      <h2>Motion that feels physical.</h2>
+      <p>The same curves from <code>animations.lua</code>, the GTK4 quick panel and the dynamic island power everything here. Click any card to replay it.</p>
+    </div>
+    <div class="motion-grid">
+      <article class="motion-card reveal" data-kind="bezier" data-ease="0.05, 0.7, 0.1, 1" data-duration="520" data-label="Quick settings open" tabindex="0" role="button" aria-label="Replay emphasized decelerate motion">
+        <div class="mc-top"><span class="mc-name">Emphasized decelerate</span><span class="mc-token">340 ms</span></div>
+        <h3>Panels arrive softly</h3>
+        <p class="mc-desc">A container transform from 88% scale with a short fade — used when quick settings opens and the recorder bar appears.</p>
+        <div class="mc-demo">
+          <svg class="mc-graph" viewBox="0 0 120 90" aria-hidden="true"></svg>
+          <div class="mc-track"><div class="mc-runner"></div></div>
+        </div>
+        <div class="mc-foot"><code>cubic-bezier(0.05, 0.7, 0.1, 1)</code><span class="mc-replay"><svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>Replay</span></div>
+      </article>
+
+      <article class="motion-card reveal" style="--delay:70ms" data-kind="bezier" data-ease="0.3, 0.0, 0.8, 0.15" data-duration="380" data-label="Quick settings close" tabindex="0" role="button" aria-label="Replay emphasized accelerate motion">
+        <div class="mc-top"><span class="mc-name">Emphasized accelerate</span><span class="mc-token">200 ms</span></div>
+        <h3>Panels leave quickly</h3>
+        <p class="mc-desc">A shorter exit that clears the way for what is next — closing quick settings, hiding detail cards and stopping the recorder bar.</p>
+        <div class="mc-demo">
+          <svg class="mc-graph" viewBox="0 0 120 90" aria-hidden="true"></svg>
+          <div class="mc-track"><div class="mc-runner"></div></div>
+        </div>
+        <div class="mc-foot"><code>cubic-bezier(0.3, 0, 0.8, 0.15)</code><span class="mc-replay"><svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>Replay</span></div>
+      </article>
+
+      <article class="motion-card reveal" data-kind="bezier" data-ease="0.2, 0.0, 0.0, 1" data-duration="460" data-label="Fade-through detail" tabindex="0" role="button" aria-label="Replay emphasized standard motion">
+        <div class="mc-top"><span class="mc-name">Emphasized</span><span class="mc-token">500 ms</span></div>
+        <h3>Details fade through</h3>
+        <p class="mc-desc">Old detail content fades out in 100 ms, then the next tile fades and settles in with a 220 ms emphasized curve.</p>
+        <div class="mc-demo">
+          <svg class="mc-graph" viewBox="0 0 120 90" aria-hidden="true"></svg>
+          <div class="mc-track"><div class="mc-runner"></div></div>
+        </div>
+        <div class="mc-foot"><code>cubic-bezier(0.2, 0, 0, 1)</code><span class="mc-replay"><svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>Replay</span></div>
+      </article>
+
+      <article class="motion-card reveal" style="--delay:70ms" data-kind="spring" data-stiffness="320" data-damping="28" data-mass="1" data-label="Spatial spring" tabindex="0" role="button" aria-label="Replay spatial spring motion">
+        <div class="mc-top"><span class="mc-name">Spatial spring</span><span class="mc-token">stiffness 320 · damping 28</span></div>
+        <h3>Windows settle with life</h3>
+        <p class="mc-desc">Hyprland window movement uses the same physical spring: a hint of overshoot, then a calm Material settle.</p>
+        <div class="mc-demo mc-demo-spring">
+          <svg class="mc-graph" viewBox="0 0 120 90" aria-hidden="true"></svg>
+          <div class="mc-track mc-track-open"><div class="mc-runner"></div></div>
+        </div>
+        <div class="mc-foot"><code>hl.curve("m3Spatial", spring 320 / 28)</code><span class="mc-replay"><svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>Replay</span></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== ISLAND ============================== -->
+<section class="section island-section" id="island">
+  <div class="container island-grid">
+    <div class="island-copy reveal">
+      <span class="eyebrow">Dynamic island</span>
+      <h2>Music, lyrics and clock in one living pill.</h2>
+      <p class="lede">At rest the island is a compact clock or music pill. When a track changes or the pointer touches it, it expands with a Material 3 container transform, shows three synced lyric lines and tucks itself back after a few seconds.</p>
+      <ul class="feature-list">
+        <li><span class="list-icon"><svg class="icon" aria-hidden="true"><use href="#i-music"></use></svg></span><div><strong>MPRIS + lrclib</strong><span>Album art, transport controls, progress and synced lyrics from playerctl and lrclib.net, cached locally.</span></div></li>
+        <li><span class="list-icon"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"></use></svg></span><div><strong>Compact pill, full card</strong><span>Idle clock pill, compact lyric pill with an animated equalizer, and a 520 × 204 expanded card on hover or track change.</span></div></li>
+        <li><span class="list-icon"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg></span><div><strong>GTK4 layer-shell + Cairo</strong><span>A single Python daemon draws the island directly on the overlay layer with Material 3 fade-through content transitions.</span></div></li>
+      </ul>
+      <div class="shortcut-row">
+        <span class="shortcut"><kbd>SUPER</kbd><span>+</span><kbd>ALT</kbd><span>+</span><kbd>L</kbd></span>
+        <span class="shortcut-label">toggle lyrics inside the island with <code>m3-lyrics</code></span>
+      </div>
+    </div>
+
+    <div class="island-demo-wrap reveal" style="--delay:120ms">
+      <div class="island-stage" id="island-stage">
+        <div class="island-stage-inner" id="island-stage-inner">
+          <div class="demo-island" id="demo-island" data-mode="music" role="button" tabindex="0" aria-expanded="false" aria-label="Dynamic island preview. Hover or press Enter to expand.">
+            <div class="is-compact">
+              <span class="is-clock" id="is-clock">04:24</span>
+              <span class="is-now">
+                <img class="is-art-sm" id="is-art-sm" src="assets/img/cover.webp" alt="" width="30" height="30">
+                <span class="is-lyric" id="is-compact-lyric">Thinking maybe you'll come back here…</span>
+                <span class="is-eq" id="is-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+              </span>
+            </div>
+
+            <div class="is-expanded-music" id="is-expanded-music">
+              <div class="isem-top">
+                <img class="is-art-lg" id="is-art-lg" src="assets/img/cover.webp" alt="The Script album art" width="68" height="68">
+                <div class="isem-info">
+                  <span class="isem-label" id="is-label">NOW PLAYING</span>
+                  <span class="isem-title" id="is-title">The Man Who Can't Be Moved</span>
+                  <span class="isem-artist" id="is-artist">The Script</span>
+                </div>
+                <div class="isem-controls">
+                  <button class="is-ctrl" data-ctrl="prev" aria-label="Previous track"><svg class="icon" aria-hidden="true"><use href="#i-prev"></use></svg></button>
+                  <button class="is-ctrl is-ctrl-main" id="is-play-btn" aria-label="Pause demo track"><svg class="icon" aria-hidden="true"><use href="#i-pause"></use></svg></button>
+                  <button class="is-ctrl" data-ctrl="next" aria-label="Next track"><svg class="icon" aria-hidden="true"><use href="#i-next"></use></svg></button>
+                </div>
+              </div>
+              <div class="isem-progress">
+                <span id="is-cur">3:19</span>
+                <div class="is-bar"><div class="is-bar-fill" id="is-bar-fill"></div><span class="is-bar-knob" id="is-bar-knob"></span></div>
+                <span id="is-dur">4:01</span>
+              </div>
+              <div class="isem-lyrics">
+                <div class="is-ly is-prev" id="is-prev">And your heart starts to wonder where on this Earth I could be</div>
+                <div class="is-ly is-current" id="is-current">Thinking maybe you'll come back here to the place that we'd meet</div>
+                <div class="is-ly is-next" id="is-next">And you'll see me waiting for you, on the corner of the street</div>
+              </div>
+            </div>
+
+            <div class="is-expanded-idle">
+              <div class="is-idle-clock" id="is-idle-clock">04:24</div>
+              <div class="is-idle-date" id="is-idle-date">Wednesday, 23 December</div>
+              <div class="is-idle-sub">No music playing</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="demo-toolbar">
+        <div class="segmented" role="group" aria-label="Island mode">
+          <button class="seg-btn" data-island-mode="clock">Clock</button>
+          <button class="seg-btn active" data-island-mode="music">Now playing</button>
+        </div>
+        <button class="icon-pill" id="island-play" aria-label="Pause demo track">
+          <svg class="icon" aria-hidden="true"><use href="#i-pause"></use></svg>
+          <span id="island-play-label">Pause</span>
+        </button>
+      </div>
+      <p class="demo-note">Interactive preview — hover or tap the island to expand it. It tucks back automatically.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== QUICK SETTINGS ============================== -->
+<section class="section qs-section" id="quick-settings">
+  <div class="container qs-grid">
+    <div class="qs-stage-wrap reveal">
+      <div class="qs-stage" id="qs-stage">
+        <div class="qs-bg" aria-hidden="true"></div>
+        <div class="qs-scrim" id="qs-scrim" aria-hidden="true"></div>
+
+        <button class="qs-open" id="qs-open" type="button">
+          <svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg>
+          Open quick settings
+        </button>
+
+        <div class="qs-panel open" id="qs-panel" role="dialog" aria-label="Quick settings interactive preview">
+          <header class="qs-head">
+            <div>
+              <h3>Quick settings</h3>
+              <p id="qs-date">Wednesday, 23 December</p>
+            </div>
+            <button class="icon-btn" id="qs-close" type="button" aria-label="Close quick settings">
+              <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+            </button>
+          </header>
+
+          <div class="qs-tiles" role="group" aria-label="Quick settings tiles">
+            <button class="qs-tile on" type="button" data-key="wifi" aria-label="Wi-Fi">
+              <span class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-wifi"></use></svg></span>
+              <span class="tile-text"><span class="tile-name">Wi-Fi</span><span class="tile-sub" id="tile-wifi-sub">kali</span></span>
+            </button>
+            <button class="qs-tile on" type="button" data-key="bluetooth" aria-label="Bluetooth">
+              <span class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-bluetooth"></use></svg></span>
+              <span class="tile-text"><span class="tile-name">Bluetooth</span><span class="tile-sub" id="tile-bluetooth-sub">On</span></span>
+            </button>
+            <button class="qs-tile" type="button" data-key="sound" aria-label="Sound">
+              <span class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-volume"></use></svg></span>
+              <span class="tile-text"><span class="tile-name">Sound</span><span class="tile-sub" id="tile-sound-sub">56%</span></span>
+            </button>
+            <button class="qs-tile" type="button" data-key="display" aria-label="Display">
+              <span class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-sun"></use></svg></span>
+              <span class="tile-text"><span class="tile-name">Display</span><span class="tile-sub" id="tile-display-sub">100%</span></span>
+            </button>
+            <button class="qs-tile" type="button" data-key="battery" aria-label="Battery">
+              <span class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-battery"></use></svg></span>
+              <span class="tile-text"><span class="tile-name">Battery</span><span class="tile-sub" id="tile-battery-sub">98% · Full</span></span>
+            </button>
+            <button class="qs-tile" type="button" data-key="dnd" aria-label="Do not disturb">
+              <span class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-bell"></use></svg></span>
+              <span class="tile-text"><span class="tile-name">Do not disturb</span><span class="tile-sub" id="tile-dnd-sub">Off</span></span>
+            </button>
+            <button class="qs-tile wide selected" type="button" data-key="recorder" aria-label="Screen Recorder" aria-current="true">
+              <span class="tile-icon"><svg class="icon" aria-hidden="true"><use id="tile-rec-icon" href="#i-record"></use></svg></span>
+              <span class="tile-text"><span class="tile-name">Screen Recorder</span><span class="tile-sub" id="tile-rec-sub">Idle</span></span>
+            </button>
+          </div>
+
+          <div class="qs-detail" id="qs-detail" aria-live="polite"></div>
+        </div>
+
+        <div class="qs-toast" id="qs-toast" role="status" aria-live="polite">
+          <span class="toast-icon"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg></span>
+          <span class="toast-text"><strong id="qs-toast-title">Recording saved</strong><span id="qs-toast-sub">recording-demo.mp4</span></span>
+        </div>
+
+        <div class="rec-bar" id="rec-bar" aria-hidden="true">
+          <span class="rec-dot" id="rec-dot"></span>
+          <span class="rec-status">
+            <span class="rec-label" id="rec-label">REC</span>
+            <span class="rec-time" id="rec-time">00:00</span>
+          </span>
+          <span class="rec-mode" id="rec-mode" aria-hidden="true"><svg class="icon"><use id="rec-mode-icon" href="#i-speaker"></use></svg></span>
+          <button class="rec-btn" id="rec-pause" type="button" aria-label="Pause recording"><svg class="icon" aria-hidden="true"><use id="rec-pause-icon" href="#i-pause"></use></svg></button>
+          <button class="rec-btn rec-stop" id="rec-stop" type="button" aria-label="Stop recording"><svg class="icon" aria-hidden="true"><use href="#i-stop"></use></svg></button>
+        </div>
+      </div>
+      <p class="demo-note">Interactive preview — try the recorder modes, start recording, then pause or stop from the floating bar.</p>
+    </div>
+
+    <div class="qs-info reveal" style="--delay:100ms">
+      <span class="eyebrow">Quick settings</span>
+      <h2>Every switch in one panel, animated like a Pixel.</h2>
+      <p class="lede">A single Python GTK4 layer-shell daemon owns the panel and exposes a tiny Unix-socket client. Waybar status modules open the exact section you clicked — no separate apps.</p>
+      <ul class="feature-list">
+        <li><span class="list-icon"><svg class="icon" aria-hidden="true"><use href="#i-wifi"></use></svg></span><div><strong>Wi-Fi, Bluetooth, sound, display, battery, DND</strong><span>Each tile slides into a focused detail card with switches that tween like Material 3.</span></div></li>
+        <li><span class="list-icon rec-icon"><svg class="icon" aria-hidden="true"><use href="#i-record"></use></svg></span><div><strong>Built-in GPU screen recorder</strong><span>Powered by <code>gpu-screen-recorder</code> with Mute, System sound, and System sound + mic audio sources.</span></div></li>
+        <li><span class="list-icon"><svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg></span><div><strong>Floating recorder bar</strong><span>Second layer-shell surface with a live timer, audio icon, pause/resume and stop — clickable even while the panel is open.</span></div></li>
+      </ul>
+      <div class="cmd-card">
+        <div class="cmd-row">
+          <span class="cmd-prompt">$</span><code>m3-quickpanel toggle wifi</code>
+          <button class="copy-btn" type="button" data-copy="m3-quickpanel toggle wifi" aria-label="Copy command"><svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg></button>
+        </div>
+        <div class="cmd-row">
+          <span class="cmd-prompt">$</span><code>m3-quickpanel show recorder</code>
+          <button class="copy-btn" type="button" data-copy="m3-quickpanel show recorder" aria-label="Copy command"><svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== 3D SHOWCASE ============================== -->
+<section class="section showcase-section" id="showcase">
+  <div class="container">
+    <div class="section-head reveal">
+      <span class="eyebrow">3D showcase</span>
+      <h2>Explore the layers in 3D.</h2>
+      <p>The desktop, dynamic island, quick panel and recorder bar are real captures arranged as floating layers in a WebGL scene. Drag to orbit, click a layer to focus, or switch views below.</p>
+    </div>
+    <div class="showcase-shell reveal" style="--delay:100ms">
+      <div class="showcase-toolbar">
+        <div class="chips" role="tablist" aria-label="3D showcase views">
+          <button class="chip active" type="button" data-view="overview" role="tab" aria-selected="true">Overview</button>
+          <button class="chip" type="button" data-view="desktop" role="tab" aria-selected="false">Desktop</button>
+          <button class="chip" type="button" data-view="island" role="tab" aria-selected="false">Dynamic island</button>
+          <button class="chip" type="button" data-view="quick" role="tab" aria-selected="false">Quick settings</button>
+          <button class="chip" type="button" data-view="recorder" role="tab" aria-selected="false">Recorder bar</button>
+        </div>
+        <button class="chip chip-ghost" id="auto-orbit" type="button" aria-pressed="true">
+          <span class="orbit-dot"></span>Auto orbit
+        </button>
+      </div>
+      <div class="showcase-wrap" id="showcase-wrap">
+        <canvas id="showcase-canvas" aria-label="Interactive 3D showcase of MYWIFEUI desktop layers"></canvas>
+        <div class="showcase-loading" id="showcase-loading"><span class="spinner" aria-hidden="true"></span><span>Building 3D scene…</span></div>
+        <div class="showcase-fallback" id="showcase-fallback" hidden>
+          <img src="assets/img/island.webp" alt="MYWIFEUI desktop with dynamic island">
+          <p>WebGL is unavailable in this browser, so here is a flat capture instead.</p>
+        </div>
+        <div class="showcase-caption" id="showcase-caption">
+          <span class="caption-tag">Overview</span>
+          <span class="caption-text">Four live layers: desktop wallpaper, expanded island, quick settings with the screen recorder, and the floating control bar.</span>
+        </div>
+        <div class="showcase-hint"><span class="mouse-glyph" aria-hidden="true"></span>Drag to orbit · Click a layer to focus</div>
+      </div>
+      <div class="showcase-meta">
+        <span><svg class="icon" aria-hidden="true"><use href="#i-cube"></use></svg>Real capture textures</span>
+        <span><svg class="icon" aria-hidden="true"><use href="#i-sparkles"></use></svg>Vendored Three.js r170</span>
+        <span><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>No build step needed</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== FEATURES / GALLERY ============================== -->
+<section class="section features-section" id="features">
+  <div class="container">
+    <div class="section-head reveal">
+      <span class="eyebrow">What's inside</span>
+      <h2>A complete desktop, not just a color scheme.</h2>
+      <p>Every piece is configured, scripted and committed — generated theme files included, so the desktop still looks right before matugen runs again.</p>
+    </div>
+
+    <div class="features-grid">
+      <article class="feature-card reveal">
+        <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-palette"></use></svg></span>
+        <h3>Dynamic Material You</h3>
+        <p>Matugen derives the full Material 3 palette from the active wallpaper and rewrites Hyprland, Kitty, Waybar, SwayNC, Wofi, SwayOSD, Starship, hyprlock and GTK 3/4.</p>
+      </article>
+      <article class="feature-card reveal" style="--delay:60ms">
+        <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-music"></use></svg></span>
+        <h3>Dynamic island + lyrics</h3>
+        <p>A single GTK4 layer-shell/Cairo daemon with an idle clock pill, compact music pill, expanded lyric card, album art, progress and media controls.</p>
+      </article>
+      <article class="feature-card reveal" style="--delay:120ms">
+        <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg></span>
+        <h3>Material 3 quick settings</h3>
+        <p>Custom Python GTK4 panel with Wi-Fi, Bluetooth, sound, display, battery, Do Not Disturb and the screen recorder. Waybar opens the section you click.</p>
+      </article>
+      <article class="feature-card reveal">
+        <span class="feature-icon rec-icon"><svg class="icon" aria-hidden="true"><use href="#i-record"></use></svg></span>
+        <h3>GPU Screen Recorder</h3>
+        <p>Records 1080p60 H.264 with VAAPI, three audio sources, IPC pause/resume, a floating Material 3 control bar and save notifications.</p>
+      </article>
+      <article class="feature-card reveal" style="--delay:60ms">
+        <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg></span>
+        <h3>Waybar, SwayNC, Wofi</h3>
+        <p>Waybar status clicks open quick settings; SwayNC handles notifications and control center; Wofi stays for the launcher, power menu and clipboard history.</p>
+      </article>
+      <article class="feature-card reveal" style="--delay:120ms">
+        <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg></span>
+        <h3>Kitty, Starship, OSD, lock</h3>
+        <p>Matching terminal theme, prompt, volume and brightness OSD, hyprlock screen and hypridle timers — all regenerated from the same palette.</p>
+      </article>
+    </div>
+
+    <div class="gallery-head reveal">
+      <div>
+        <span class="eyebrow">More captures</span>
+        <h3>Around the desktop</h3>
+      </div>
+      <p>Tap any capture to enlarge it.</p>
+    </div>
+    <div class="gallery-grid">
+      <button class="gallery-item reveal" type="button" data-full="assets/img/island.webp" data-caption="Dynamic island — expanded card with synced lyrics and compact lyric pill">
+        <img src="assets/img/island.webp" alt="Dynamic island expanded with synced lyrics over the rainy window wallpaper" width="1600" height="900" loading="lazy">
+        <span class="gallery-cap"><strong>Dynamic island</strong><span>Expanded lyrics + compact pill</span></span>
+        <span class="gallery-zoom"><svg class="icon" aria-hidden="true"><use href="#i-expand"></use></svg></span>
+      </button>
+      <button class="gallery-item reveal" style="--delay:70ms" type="button" data-full="assets/img/launcher.webp" data-caption="Wofi launcher — SUPER + R">
+        <img src="assets/img/launcher.webp" alt="Wofi Material 3 app launcher open over the desktop" width="1600" height="900" loading="lazy">
+        <span class="gallery-cap"><strong>Wofi launcher</strong><span>SUPER + R</span></span>
+        <span class="gallery-zoom"><svg class="icon" aria-hidden="true"><use href="#i-expand"></use></svg></span>
+      </button>
+      <button class="gallery-item reveal" style="--delay:140ms" type="button" data-full="assets/img/control-center.webp" data-caption="SwayNC control center — notifications, toggles, sliders and calendar">
+        <img src="assets/img/control-center.webp" alt="SwayNC control center with Wi-Fi, Bluetooth, sliders and calendar" width="1600" height="900" loading="lazy">
+        <span class="gallery-cap"><strong>Control center</strong><span>SwayNC · SUPER + N</span></span>
+        <span class="gallery-zoom"><svg class="icon" aria-hidden="true"><use href="#i-expand"></use></svg></span>
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== INSTALL ============================== -->
+<section class="section install-section" id="install">
+  <div class="container">
+    <div class="section-head reveal">
+      <span class="eyebrow">Install</span>
+      <h2>From clone to Material You in one command.</h2>
+      <p>Built for Arch Linux or an Arch-based distro running Hyprland 0.57+ with its Lua config API. Run the installer as your normal user — never as root.</p>
+    </div>
+
+    <div class="install-grid">
+      <div class="install-steps reveal">
+        <div class="install-step">
+          <span class="step-num">1</span>
+          <div class="step-body">
+            <h3>Clone and install</h3>
+            <p><code>--deps</code> installs everything in <code>packages.txt</code> with pacman, backs up your existing configs, fills in paths and applies the theme.</p>
+            <div class="code-card">
+              <div class="code-head"><span>terminal</span><button class="copy-btn" type="button" aria-label="Copy install commands"><svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg></button></div>
+              <pre><code>git clone https://github.com/nopvi/MYWIFEUI.git
+cd MYWIFEUI
+./install.sh --deps</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="install-step">
+          <span class="step-num">2</span>
+          <div class="step-body">
+            <h3>Or install packages yourself</h3>
+            <p>Prefer reviewing packages first? Install them from <code>packages.txt</code>, then run the installer without <code>--deps</code>.</p>
+            <div class="code-card">
+              <div class="code-head"><span>terminal</span><button class="copy-btn" type="button" aria-label="Copy manual install commands"><svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg></button></div>
+              <pre><code>xargs sudo pacman -S --needed -- &lt; packages.txt
+./install.sh</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="install-step">
+          <span class="step-num">3</span>
+          <div class="step-body">
+            <h3>Re-theme from any wallpaper</h3>
+            <p>Every generated file follows the active wallpaper, mode, scheme and source color index. State lives in <code>~/.local/state/m3-theme/</code>.</p>
+            <div class="code-card">
+              <div class="code-head"><span>terminal</span><button class="copy-btn" type="button" aria-label="Copy m3-theme commands"><svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg></button></div>
+              <pre><code>m3-theme ~/Pictures/Wallpapers/m3-anime-moon.png
+m3-theme --mode light
+m3-theme --scheme scheme-expressive
+m3-theme --index 0</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="install-step">
+          <span class="step-num">4</span>
+          <div class="step-body">
+            <h3>Drive the shell from anywhere</h3>
+            <p>The quick panel client talks to the daemon over a Unix socket, and the lyrics toggle writes a state file the island watches.</p>
+            <div class="code-card">
+              <div class="code-head"><span>terminal</span><button class="copy-btn" type="button" aria-label="Copy shell commands"><svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg></button></div>
+              <pre><code>m3-quickpanel show recorder
+m3-quickpanel toggle wifi
+m3-lyrics toggle
+m3-lyrics status</code></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="install-side reveal" style="--delay:100ms">
+        <div class="info-card">
+          <h3><svg class="icon" aria-hidden="true"><use href="#i-sparkles"></use></svg>What the installer does</h3>
+          <ul class="check-list">
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>Backs up existing configs to <code>~/.local/state/m3ui-backup-&lt;timestamp&gt;/</code></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>Copies Hyprland, Waybar, SwayNC, Wofi, Matugen, Kitty, SwayOSD and GTK configs</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>Installs <code>m3-theme</code>, <code>m3-island</code>, <code>m3-lyrics</code> and <code>m3-quickpanel</code> to <code>~/.local/bin</code></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>Copies the four bundled wallpapers and creates <code>~/Videos/Recordings</code></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>Replaces <code>@HOME@</code> placeholders, runs matugen and restarts the shell daemons</li>
+          </ul>
+          <p class="info-note">Flags: <code>--deps</code>, <code>--no-backup</code>, <code>--no-apply</code>, <code>--help</code>.</p>
+        </div>
+
+        <div class="info-card">
+          <h3><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>Requirements</h3>
+          <ul class="req-list">
+            <li><span>OS</span><strong>Arch Linux or derivative</strong></li>
+            <li><span>Compositor</span><strong>Hyprland 0.57+ (Lua config)</strong></li>
+            <li><span>Toolkit</span><strong>GTK4 + gtk4-layer-shell</strong></li>
+            <li><span>Audio</span><strong>PipeWire + WirePlumber</strong></li>
+            <li><span>Recorder</span><strong>gpu-screen-recorder (VAAPI GPU)</strong></li>
+            <li><span>Display</span><strong>1920 × 1080 at scale 1.0 tuned</strong></li>
+          </ul>
+        </div>
+
+        <div class="callout">
+          <svg class="icon" aria-hidden="true"><use href="#i-sparkles"></use></svg>
+          <p>Already in Hyprland? Log out and back in once if it is still loading an old <code>hyprland.conf</code>. These modules use the Lua config API.</p>
+        </div>
+
+        <div class="install-links">
+          <a class="btn btn-outline btn-sm" href="https://github.com/nopvi/MYWIFEUI#readme" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-book"></use></svg>Read the README</a>
+          <a class="btn btn-outline btn-sm" href="https://github.com/nopvi/MYWIFEUI/blob/main/packages.txt" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>packages.txt</a>
+          <a class="btn btn-outline btn-sm" href="https://github.com/nopvi/MYWIFEUI/blob/main/LICENSE" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>MIT License</a>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="footer">
+  <div class="container footer-inner">
+    <div class="footer-brand">
+      <a class="brand" href="#top" aria-label="MYWIFEUI home">
+        <span class="brand-mark" aria-hidden="true"><span></span></span>
+        <span>MYWIFEUI</span>
+      </a>
+      <p>A Material 3 desktop for Hyprland. Dynamic colors, living motion and a screen recorder in the quick panel.</p>
+    </div>
+    <div class="footer-links">
+      <a href="#motion">Motion</a>
+      <a href="#island">Island</a>
+      <a href="#quick-settings">Quick settings</a>
+      <a href="#showcase">3D showcase</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/nopvi/MYWIFEUI" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/nopvi/MYWIFEUI/blob/main/LICENSE" target="_blank" rel="noopener">License</a>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <span>© 2026 nopvi · MIT licensed · Not affiliated with Google or third-party projects.</span>
+    <span class="footer-badge"><span class="brand-mark small" aria-hidden="true"><span></span></span>Material You, alive.</span>
+  </div>
+</footer>
+
+<dialog class="lightbox" id="lightbox">
+  <button class="icon-btn lightbox-close" id="lightbox-close" type="button" aria-label="Close image">
+    <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+  </button>
+  <img id="lightbox-img" src="" alt="">
+  <p id="lightbox-caption"></p>
+</dialog>
+
+<div class="snackbar" id="snackbar" role="status" aria-live="polite">Copied to clipboard</div>
+
+<script src="assets/app.js" defer></script>
+<script type="module" src="assets/showcase3d.js"></script>
+</body>
+</html>

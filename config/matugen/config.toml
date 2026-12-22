@@ -1,0 +1,53 @@
+# Matugen 4 — Material You dynamic theming for MYWIFEUI desktop.
+# Apply with: mywife-theme [path/to/wallpaper] [--mode dark|light]
+# Every output below is regenerated from the active wallpaper.
+
+[config]
+version_check = false
+
+[templates.hypr_colors]
+input_path = '@HOME@/.config/matugen/templates/hypr-colors.lua'
+output_path = '@HOME@/.config/hypr/colors.lua'
+
+[templates.kitty]
+input_path = '@HOME@/.config/matugen/templates/kitty-theme.conf'
+output_path = '@HOME@/.config/kitty/mywife-theme.conf'
+
+[templates.waybar]
+input_path = '@HOME@/.config/matugen/templates/waybar.css'
+output_path = '@HOME@/.config/waybar/style.css'
+
+[templates.swaync]
+input_path = '@HOME@/.config/matugen/templates/swaync.css'
+output_path = '@HOME@/.config/swaync/style.css'
+
+[templates.wofi]
+input_path = '@HOME@/.config/matugen/templates/wofi.css'
+output_path = '@HOME@/.config/wofi/style.css'
+
+[templates.swayosd]
+input_path = '@HOME@/.config/matugen/templates/swayosd.css'
+output_path = '@HOME@/.config/swayosd/style.css'
+
+[templates.starship]
+input_path = '@HOME@/.config/matugen/templates/starship.toml'
+output_path = '@HOME@/.config/starship.toml'
+
+[templates.hyprlock]
+input_path = '@HOME@/.config/matugen/templates/hyprlock.conf'
+output_path = '@HOME@/.config/hypr/hyprlock.conf'
+
+[templates.gtk3]
+input_path = '@HOME@/.config/matugen/templates/gtk.css'
+output_path = '@HOME@/.config/gtk-3.0/gtk.css'
+
+[templates.gtk4]
+input_path = '@HOME@/.config/matugen/templates/gtk.css'
+output_path = '@HOME@/.config/gtk-4.0/gtk.css'
+
+# index = 99 makes this template render last, after every theme file is written.
+[templates.reload_hook]
+input_path = '@HOME@/.config/matugen/templates/reload.txt'
+output_path = '@HOME@/.local/state/mywife-theme/last-generated.txt'
+index = 99
+post_hook = '@HOME@/.config/hypr/scripts/reload-theme.sh >/dev/null 2>&1'

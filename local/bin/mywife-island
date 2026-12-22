@@ -1,0 +1,1462 @@
+#!/usr/bin/env python3
+"""mywife-island — a Material 3 dynamic island with synced lyrics.
+
+Top-centre pill shows the clock, or the current MPRIS track with a synced
+lyric line and an animated equalizer. It auto-minimises back to that compact
+pill after a track change or when the pointer leaves. Hovering expands it into
+a card with three synced lyric lines (previous, current, next) alongside album
+art, transport controls and progress. The bottom of the screen stays clear.
+
+Lyrics come from lrclib.net and are cached under ~/.cache/m3-ui/.
+"""
+
+from __future__ import annotations
+
+import bisect
+import hashlib
+import html
+import json
+import math
+import os
+import re
+import signal
+import subprocess
+import sys
+import threading
+import time
+import urllib.parse
+import urllib.request
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import cairo
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Gdk", "4.0")
+gi.require_version("GdkPixbuf", "2.0")
+gi.require_version("Pango", "1.0")
+gi.require_version("PangoCairo", "1.0")
+gi.require_version("Gtk4LayerShell", "1.0")
+
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango, PangoCairo  # noqa: E402
+from gi.repository import Gtk4LayerShell as LayerShell  # noqa: E402
+
+HOME = Path.home()
+STATE_DIR = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "mywife-theme"
+CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache")) / "m3-ui"
+COLORS_FILE = STATE_DIR / "colors.json"
+LYRICS_TOGGLE_FILE = STATE_DIR / "lyrics"
+LYRICS_CACHE = CACHE_DIR / "lyrics"
+ART_CACHE = CACHE_DIR / "art"
+USER_AGENT = "MYWIFEUI/1.0 (desktop dynamic-island lyric overlay)"
+
+# Fallback palette (rainy-window wallpaper, dark / vibrant) if matugen's
+# colours.json has not been written yet.
+DEFAULT_PALETTE = {
+    "primary": "cdbdff",
+    "on_primary": "360096",
+    "primary_container": "4f00d1",
+    "on_primary_container": "e7deff",
+    "secondary": "d5bee5",
+    "on_secondary": "3a2a48",
+    "secondary_container": "514060",
+    "on_secondary_container": "f1dbff",
+    "tertiary": "e6b7e8",
+    "on_tertiary": "45234b",
+    "error": "ffb4ab",
+    "on_error": "690005",
+    "surface": "14121c",
+    "on_surface": "e6e0ef",
+    "surface_variant": "484551",
+    "on_surface_variant": "cac4d2",
+    "surface_container_lowest": "0f0d17",
+    "surface_container_low": "1d1a24",
+    "surface_container": "211e29",
+    "surface_container_high": "2b2833",
+    "surface_container_highest": "36333e",
+    "outline": "938e9c",
+    "outline_variant": "484551",
+    "scrim": "000000",
+}
+
+
+# --------------------------------------------------------------------------
+# Palette helpers
+# --------------------------------------------------------------------------
+
+class Palette:
+    def __init__(self, raw: dict[str, str]):
+        self.raw = dict(raw)
+        self.rgb = {k: self._rgb(v) for k, v in self.raw.items()}
+
+    @staticmethod
+    def _rgb(value: str) -> tuple[float, float, float]:
+        value = value.lstrip("#")
+        if len(value) == 3:
+            value = "".join(c * 2 for c in value)
+        return tuple(int(value[i:i + 2], 16) / 255.0 for i in (0, 2, 4))  # type: ignore[return-value]
+
+    def rgba(self, name: str, alpha: float = 1.0) -> tuple[float, float, float, float]:
+        r, g, b = self.rgb.get(name, self.rgb["on_surface"])
+        return (r, g, b, max(0.0, min(1.0, alpha)))
+
+    def mix(self, a: str, b: str, t: float, alpha: float = 1.0) -> tuple[float, float, float, float]:
+        ar, ag, ab = self.rgb.get(a, self.rgb["on_surface"])
+        br, bg, bb = self.rgb.get(b, self.rgb["on_surface"])
+        return (
+            ar + (br - ar) * t,
+            ag + (bg - ag) * t,
+            ab + (bb - ab) * t,
+            alpha,
+        )
+
+
+def load_palette() -> Palette:
+    raw = dict(DEFAULT_PALETTE)
+    try:
+        data = json.loads(COLORS_FILE.read_text())
+        colors = data.get("colors", data)
+        for key in list(raw):
+            entry = colors.get(key)
+            if isinstance(entry, dict):
+                color = entry.get("default", entry).get("color")
+                if isinstance(color, str) and color:
+                    raw[key] = color
+            elif isinstance(entry, str):
+                raw[key] = entry
+    except Exception:
+        pass
+    return Palette(raw)
+
+
+# --------------------------------------------------------------------------
+# Drawing helpers
+# --------------------------------------------------------------------------
+
+def rounded_rect(cr: cairo.Context, x: float, y: float, w: float, h: float, r: float):
+    r = max(0.0, min(r, w / 2.0, h / 2.0))
+    cr.new_sub_path()
+    cr.arc(x + w - r, y + r, r, -math.pi / 2.0, 0.0)
+    cr.arc(x + w - r, y + h - r, r, 0.0, math.pi / 2.0)
+    cr.arc(x + r, y + h - r, r, math.pi / 2.0, math.pi)
+    cr.arc(x + r, y + r, r, math.pi, 3.0 * math.pi / 2.0)
+    cr.close_path()
+
+
+def clamp(v: float, lo: float = 0.0, hi: float = 1.0) -> float:
+    return max(lo, min(hi, v))
+
+
+def ease_out_cubic(t: float) -> float:
+    t = clamp(t)
+    return 1.0 - (1.0 - t) ** 3
+
+
+def ease_in_out_cubic(t: float) -> float:
+    t = clamp(t)
+    if t < 0.5:
+        return 4.0 * t * t * t
+    return 1.0 - (-2.0 * t + 2.0) ** 3 / 2.0
+
+
+def _bezier_axis(t: float, p1: float, p2: float) -> float:
+    u = 1.0 - t
+    return 3.0 * u * u * t * p1 + 3.0 * u * t * t * p2 + t * t * t
+
+
+def cubic_bezier(x1: float, y1: float, x2: float, y2: float):
+    """CSS-compatible cubic-bezier easing solver (Material 3 tokens)."""
+    def ease(t: float) -> float:
+        t = clamp(t)
+        if t <= 0.0:
+            return 0.0
+        if t >= 1.0:
+            return 1.0
+        u = t
+        for _ in range(8):
+            x = _bezier_axis(u, x1, x2)
+            dx = (3.0 * (1.0 - u) ** 2 * x1
+                  + 6.0 * (1.0 - u) * u * (x2 - x1)
+                  + 3.0 * u * u * (1.0 - x2))
+            if abs(dx) < 1e-6:
+                break
+            nu = u - (x - t) / dx
+            if nu < 0.0 or nu > 1.0:
+                break
+            u = nu
+        lo, hi = 0.0, 1.0
+        for _ in range(20):
+            x = _bezier_axis(u, x1, x2)
+            if abs(x - t) < 1e-5:
+                break
+            if x < t:
+                lo = u
+            else:
+                hi = u
+            u = (lo + hi) / 2.0
+        return _bezier_axis(u, y1, y2)
+    return ease
+
+
+# Material 3 easing tokens
+M3_EMPHASIZED_DECEL = cubic_bezier(0.05, 0.7, 0.1, 1.0)
+M3_EMPHASIZED_ACCEL = cubic_bezier(0.3, 0.0, 0.8, 0.15)
+M3_STANDARD = cubic_bezier(0.2, 0.0, 0.0, 1.0)
+M3_STANDARD_DECEL = cubic_bezier(0.0, 0.0, 0.0, 1.0)
+M3_STANDARD_ACCEL = cubic_bezier(0.3, 0.0, 1.0, 1.0)
+
+
+class Anim:
+    """A tiny value tween driven by monotonic time."""
+
+    def __init__(self, value: float):
+        self.value = value
+        self.start = value
+        self.target = value
+        self.t0 = 0.0
+        self.duration = 0.32
+        self._easing = M3_STANDARD
+
+    def set_target(self, target: float, now: float, duration: float = 0.32,
+                   easing=M3_STANDARD):
+        if abs(target - self.target) < 0.001:
+            return
+        self.start = self.value
+        self.target = target
+        self.t0 = now
+        self.duration = max(0.001, duration)
+        self._easing = easing
+
+    def update(self, now: float) -> float:
+        if self.value == self.target:
+            return self.value
+        t = (now - self.t0) / self.duration
+        if t >= 1.0:
+            self.value = self.target
+        else:
+            self.value = self.start + (self.target - self.start) * self._easing(t)
+        return self.value
+
+    @property
+    def busy(self) -> bool:
+        return abs(self.value - self.target) > 0.0001
+
+
+def make_layout(cr: cairo.Context, text: str, size: float, weight: int = 400,
+                width: float | None = None, align: str = "left",
+                ellipsize: bool = True, spacing: float = 0.0,
+                family: str = "Inter") -> Pango.Layout:
+    layout = PangoCairo.create_layout(cr)
+    desc = Pango.FontDescription()
+    desc.set_family(family)
+    desc.set_absolute_size(size * Pango.SCALE)
+    try:
+        desc.set_weight(Pango.Weight(weight))  # type: ignore[arg-type]
+    except Exception:
+        pass
+    layout.set_font_description(desc)
+    layout.set_text(text, -1)
+    if width is not None:
+        layout.set_width(int(width * Pango.SCALE))
+        layout.set_wrap(Pango.WrapMode.CHAR)
+        if ellipsize:
+            layout.set_ellipsize(Pango.EllipsizeMode.END)
+        layout.set_alignment({
+            "left": Pango.Alignment.LEFT,
+            "center": Pango.Alignment.CENTER,
+            "right": Pango.Alignment.RIGHT,
+        }.get(align, Pango.Alignment.LEFT))
+    layout.set_single_paragraph_mode(True)
+    if spacing:
+        try:
+            attrs = Pango.AttrList()
+            attrs.insert(Pango.attr_letter_spacing_new(int(spacing * Pango.SCALE)))
+            layout.set_attributes(attrs)
+        except Exception:
+            pass
+    return layout
+
+
+def draw_text(cr: cairo.Context, text: str, x: float, y: float, size: float,
+              color: tuple[float, float, float, float], weight: int = 400,
+              width: float | None = None, align: str = "left",
+              ellipsize: bool = True, spacing: float = 0.0,
+              family: str = "Inter") -> tuple[int, int]:
+    if not text:
+        return 0, 0
+    layout = make_layout(cr, text, size, weight, width, align, ellipsize, spacing, family)
+    w, h = layout.get_pixel_size()
+    if width is None and align != "left":
+        if align == "center":
+            x -= w / 2.0
+        elif align == "right":
+            x -= w
+    cr.save()
+    cr.set_source_rgba(*color)
+    cr.move_to(x, y)
+    PangoCairo.show_layout(cr, layout)
+    cr.restore()
+    return w, h
+
+
+def draw_play_icon(cr: cairo.Context, cx: float, cy: float, s: float,
+                   color: tuple[float, float, float, float]):
+    cr.save()
+    cr.set_source_rgba(*color)
+    cr.move_to(cx - s * 0.30, cy - s * 0.46)
+    cr.line_to(cx + s * 0.46, cy)
+    cr.line_to(cx - s * 0.30, cy + s * 0.46)
+    cr.close_path()
+    cr.fill()
+    cr.restore()
+
+
+def draw_pause_icon(cr: cairo.Context, cx: float, cy: float, s: float,
+                    color: tuple[float, float, float, float]):
+    cr.save()
+    cr.set_source_rgba(*color)
+    bw = s * 0.26
+    bh = s * 0.86
+    gap = s * 0.18
+    rounded_rect(cr, cx - gap / 2.0 - bw, cy - bh / 2.0, bw, bh, bw * 0.36)
+    cr.fill()
+    rounded_rect(cr, cx + gap / 2.0, cy - bh / 2.0, bw, bh, bw * 0.36)
+    cr.fill()
+    cr.restore()
+
+
+def draw_prev_icon(cr: cairo.Context, cx: float, cy: float, s: float,
+                   color: tuple[float, float, float, float]):
+    cr.save()
+    cr.set_source_rgba(*color)
+    bar_w = s * 0.20
+    bar_x = cx - s * 0.52
+    rounded_rect(cr, bar_x, cy - s * 0.44, bar_w, s * 0.88, bar_w * 0.4)
+    cr.fill()
+    cr.move_to(cx + s * 0.48, cy - s * 0.44)
+    cr.line_to(cx - s * 0.24, cy)
+    cr.line_to(cx + s * 0.48, cy + s * 0.44)
+    cr.close_path()
+    cr.fill()
+    cr.restore()
+
+
+def draw_next_icon(cr: cairo.Context, cx: float, cy: float, s: float,
+                   color: tuple[float, float, float, float]):
+    cr.save()
+    cr.set_source_rgba(*color)
+    bar_w = s * 0.20
+    bar_x = cx + s * 0.32
+    rounded_rect(cr, bar_x, cy - s * 0.44, bar_w, s * 0.88, bar_w * 0.4)
+    cr.fill()
+    cr.move_to(cx - s * 0.48, cy - s * 0.44)
+    cr.line_to(cx + s * 0.24, cy)
+    cr.line_to(cx - s * 0.48, cy + s * 0.44)
+    cr.close_path()
+    cr.fill()
+    cr.restore()
+
+
+def draw_note(cr: cairo.Context, cx: float, cy: float, size: float,
+              color: tuple[float, float, float, float]):
+    layout = make_layout(cr, "♪", size, 700, family="Inter")
+    w, h = layout.get_pixel_size()
+    cr.save()
+    cr.set_source_rgba(*color)
+    cr.move_to(cx - w / 2.0, cy - h / 2.0)
+    PangoCairo.show_layout(cr, layout)
+    cr.restore()
+
+
+def draw_card(cr: cairo.Context, x: float, y: float, w: float, h: float, r: float,
+              pal: Palette, base: str = "surface_container", alpha: float = 0.82):
+    # soft layered shadow
+    for i in range(8, 0, -1):
+        spread = i * 1.15
+        a = 0.030 * (1.0 - i / 9.5)
+        rounded_rect(cr, x - spread * 0.55, y + 2.0 + spread * 1.05,
+                     w + spread * 1.1, h + spread * 0.35, r + spread * 0.55)
+        cr.set_source_rgba(0, 0, 0, a)
+        cr.fill()
+
+    rounded_rect(cr, x, y, w, h, r)
+    cr.set_source_rgba(*pal.rgba(base, alpha))
+    cr.fill()
+
+    # primary tint + top sheen, clipped to the card
+    cr.save()
+    rounded_rect(cr, x, y, w, h, r)
+    cr.clip()
+    grad = cairo.LinearGradient(x, y, x + w * 0.7, y + h)
+    grad.add_color_stop_rgba(0.0, *pal.rgba("primary", 0.10))
+    grad.add_color_stop_rgba(0.45, *pal.rgba("primary", 0.025))
+    grad.add_color_stop_rgba(1.0, *pal.rgba("primary", 0.0))
+    cr.set_source(grad)
+    cr.paint()
+    sheen = cairo.LinearGradient(x, y, x, y + min(h, 90.0))
+    sheen.add_color_stop_rgba(0.0, 1, 1, 1, 0.065)
+    sheen.add_color_stop_rgba(1.0, 1, 1, 1, 0.0)
+    cr.set_source(sheen)
+    cr.paint()
+    cr.restore()
+
+    # hairline border
+    rounded_rect(cr, x + 0.5, y + 0.5, w - 1.0, h - 1.0, max(0.0, r - 0.5))
+    cr.set_source_rgba(1, 1, 1, 0.10)
+    cr.set_line_width(1.0)
+    cr.stroke()
+
+
+def fmt_time(seconds: float) -> str:
+    seconds = max(0, int(seconds))
+    return f"{seconds // 60}:{seconds % 60:02d}"
+
+
+def draw_art(cr: cairo.Context, pb: GdkPixbuf.Pixbuf | None, x: float, y: float,
+             size: float, radius: float, pal: Palette, note_size: float):
+    cr.save()
+    rounded_rect(cr, x, y, size, size, radius)
+    cr.clip()
+    if pb is not None:
+        pw, ph = pb.get_width(), pb.get_height()
+        scale = max(size / pw, size / ph)
+        dw, dh = pw * scale, ph * scale
+        cr.save()
+        cr.translate(x + (size - dw) / 2.0, y + (size - dh) / 2.0)
+        cr.scale(scale, scale)
+        Gdk.cairo_set_source_pixbuf(cr, pb, 0, 0)
+        cr.paint()
+        cr.restore()
+    else:
+        grad = cairo.LinearGradient(x, y, x + size, y + size)
+        grad.add_color_stop_rgb(0.0, *pal.rgb["primary_container"])
+        grad.add_color_stop_rgb(0.55, *pal.rgb["primary"])
+        grad.add_color_stop_rgb(1.0, *pal.rgb["tertiary"])
+        cr.set_source(grad)
+        cr.paint()
+        cr.set_source_rgba(0, 0, 0, 0.12)
+        cr.paint()
+        draw_note(cr, x + size / 2.0, y + size / 2.0, note_size, pal.rgba("on_primary", 0.92))
+    cr.restore()
+    # hairline ring
+    rounded_rect(cr, x + 0.5, y + 0.5, size - 1.0, size - 1.0, max(0.0, radius - 0.5))
+    cr.set_source_rgba(1, 1, 1, 0.14)
+    cr.set_line_width(1.0)
+    cr.stroke()
+
+
+# --------------------------------------------------------------------------
+# Lyrics fetching (lrclib.net)
+# --------------------------------------------------------------------------
+
+_TS_RE = re.compile(r"\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]")
+
+
+def parse_lrc(text: str) -> list[list]:
+    entries: list[tuple[float, str]] = []
+    for raw in text.splitlines():
+        stamps = list(_TS_RE.finditer(raw))
+        if not stamps:
+            continue
+        lyric = raw[stamps[-1].end():].strip()
+        lyric = html.unescape(lyric)
+        for match in stamps:
+            minutes = int(match.group(1))
+            seconds = int(match.group(2))
+            frac = match.group(3) or "0"
+            frac_s = int(frac) / (10 ** len(frac))
+            entries.append((minutes * 60 + seconds + frac_s, lyric))
+    entries.sort(key=lambda item: item[0])
+    return [[round(t, 3), txt] for t, txt in entries]
+
+
+def lyrics_cache_path(key: str) -> Path:
+    return LYRICS_CACHE / (hashlib.sha1(key.encode("utf-8")).hexdigest() + ".json")
+
+
+def fetch_lyrics_blocking(track: dict) -> dict:
+    title = track.get("title") or ""
+    artist = track.get("artist") or ""
+    album = track.get("album") or ""
+    length_s = track.get("length_us", 0) / 1_000_000.0
+
+    def request(url: str, params: dict) -> dict | list | None:
+        qs = urllib.parse.urlencode({k: v for k, v in params.items() if v not in ("", None)})
+        req = urllib.request.Request(f"{url}?{qs}", headers={"User-Agent": USER_AGENT})
+        try:
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                return json.loads(resp.read().decode("utf-8", "replace"))
+        except Exception:
+            return None
+
+    clean_title = re.sub(r"\s*[\(\[][^\)\]]*(remaster|version|edit|mono|stereo|live|feat)[^\)\]]*[\)\]]",
+                         "", title, flags=re.I)
+    clean_title = re.sub(r"\s*-\s*(remaster(ed)?|radio edit|album version|single version).*$",
+                         "", clean_title, flags=re.I).strip()
+    first_artist = re.split(r",|&| feat\.? | ft\.? ", artist, maxsplit=1)[0].strip()
+
+    title_variants = [t for t in dict.fromkeys([title, clean_title]) if t]
+    artist_variants = [a for a in dict.fromkeys([artist, first_artist]) if a]
+
+    # Exact lookup first.
+    for t in title_variants:
+        for a in artist_variants:
+            data = request("https://lrclib.net/api/get", {
+                "track_name": t,
+                "artist_name": a,
+                "album_name": album if t == title and a == artist else "",
+                "duration": int(round(length_s)) if length_s > 5 else "",
+            })
+            if isinstance(data, dict) and data.get("syncedLyrics"):
+                lines = parse_lrc(data["syncedLyrics"])
+                if lines:
+                    return {"synced": True, "lines": lines, "source": "lrclib"}
+
+    # Search fallback, prefer synced matches with a similar duration.
+    best = None
+    best_score = 1e9
+    for t in title_variants:
+        for a in artist_variants:
+            data = request("https://lrclib.net/api/search", {
+                "track_name": t,
+                "artist_name": a,
+            })
+            if not isinstance(data, list):
+                continue
+            for item in data:
+                if not isinstance(item, dict) or not item.get("syncedLyrics"):
+                    continue
+                dur = item.get("duration") or 0
+                score = 0.0
+                if length_s > 5 and dur:
+                    score += abs(float(dur) - length_s)
+                    if abs(float(dur) - length_s) > 20:
+                        continue
+                if item.get("artistName", "").casefold() != a.casefold():
+                    score += 3.0
+                if score < best_score:
+                    best = item
+                    best_score = score
+    if best:
+        lines = parse_lrc(best["syncedLyrics"])
+        if lines:
+            return {"synced": True, "lines": lines, "source": "lrclib"}
+
+    # Last chance: plain lyrics only (shown as a "not synced" hint).
+    for t in title_variants:
+        for a in artist_variants:
+            data = request("https://lrclib.net/api/search", {"track_name": t, "artist_name": a})
+            if isinstance(data, list):
+                for item in data:
+                    if isinstance(item, dict) and item.get("plainLyrics"):
+                        return {"synced": False, "lines": [], "source": "lrclib"}
+    return {"synced": False, "lines": [], "source": "none"}
+
+
+def fetch_art_blocking(url: str) -> str | None:
+    try:
+        if url.startswith("file://"):
+            path = urllib.parse.unquote(urllib.parse.urlparse(url).path)
+            return path if os.path.isfile(path) else None
+        if not url.startswith(("http://", "https://")):
+            return None
+        ART_CACHE.mkdir(parents=True, exist_ok=True)
+        ext = ".img"
+        dest = ART_CACHE / (hashlib.sha1(url.encode("utf-8")).hexdigest() + ext)
+        if dest.exists() and dest.stat().st_size > 200:
+            return str(dest)
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            data = resp.read()
+        if len(data) < 200:
+            return None
+        tmp = dest.with_suffix(".tmp")
+        tmp.write_bytes(data)
+        tmp.replace(dest)
+        return str(dest)
+    except Exception:
+        return None
+
+
+# --------------------------------------------------------------------------
+# MPRIS polling
+# --------------------------------------------------------------------------
+
+def run_cmd(args: list[str], timeout: float = 1.2) -> str:
+    try:
+        out = subprocess.run(args, capture_output=True, text=True, timeout=timeout,
+                             check=False)
+        return out.stdout if out.returncode == 0 else ""
+    except Exception:
+        return ""
+
+
+def list_players() -> list[str]:
+    out = run_cmd(["playerctl", "-l"])
+    return [line.strip() for line in out.splitlines() if line.strip()]
+
+
+def parse_us(value: str) -> int:
+    value = (value or "").strip()
+    if not value or value in ("--", "None"):
+        return 0
+    try:
+        number = float(value)
+    except ValueError:
+        return 0
+    if number <= 0:
+        return 0
+    # playerctl template values are normally microseconds; some players expose
+    # seconds instead. Anything below 100k is treated as seconds.
+    if number < 100_000:
+        return int(number * 1_000_000)
+    return int(number)
+
+
+METADATA_FMT = "\x1f".join([
+    "{{status}}", "{{artist}}", "{{title}}", "{{album}}",
+    "{{mpris:length}}", "{{position}}", "{{mpris:artUrl}}", "{{playerName}}",
+])
+
+
+def query_player(player: str) -> dict | None:
+    out = run_cmd(["playerctl", "-p", player, "metadata", "--format", METADATA_FMT])
+    if not out:
+        return None
+    parts = out.rstrip("\n").split("\x1f")
+    while len(parts) < 8:
+        parts.append("")
+    status, artist, title, album, length, position, art_url, name = parts[:8]
+    status = status.strip()
+    if status not in ("Playing", "Paused"):
+        return None
+    artist = artist.strip()
+    title = title.strip() or "Unknown track"
+    album = album.strip()
+    key = "|".join([player, title.casefold(), artist.casefold(), album.casefold(),
+                    str(parse_us(length))])
+    return {
+        "player": player,
+        "name": name.strip() or player,
+        "status": status,
+        "artist": artist or "Unknown artist",
+        "title": title,
+        "album": album,
+        "length_us": parse_us(length),
+        "position_us": parse_us(position),
+        "art_url": art_url.strip(),
+        "key": key,
+    }
+
+
+# --------------------------------------------------------------------------
+# GTK widgets
+# --------------------------------------------------------------------------
+
+# Island layout constants (logical pixels)
+ISLAND_WIN_W = 680
+ISLAND_WIN_H = 226
+COMPACT_H = 46
+IDLE_W = 124
+MUSIC_W = 440
+EXPANDED_IDLE_W = 360
+EXPANDED_IDLE_H = 148
+EXPANDED_MUSIC_W = 520
+EXPANDED_MUSIC_H = 204          # expanded card with three lyric lines
+EXPANDED_MUSIC_NO_LYRICS_H = 136  # expanded card when lyrics are toggled off
+
+# expanded music hit targets: (cx, cy, hit-radius)
+BTN_PREV = (404.0, 53.0, 17.0)
+BTN_PLAY = (448.0, 53.0, 22.0)
+BTN_NEXT = (488.0, 53.0, 17.0)
+
+
+class M3Island(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id="dev.m3ui.Island")
+        self.pal = load_palette()
+        self.pal_mtime = self._mtime(COLORS_FILE)
+        self.players: list[dict] = []
+        self.track: dict | None = None
+        self.status = "Stopped"
+        self.position_us = 0
+        self.position_ts = time.monotonic()
+        self.length_us = 0
+        self.lyrics_lines: list[list] = []
+        self.lyrics_times: list[float] = []
+        self.lyrics_state = "none"   # none | loading | ready | unsynced | offline
+        self.lyrics_enabled = self._read_lyrics_toggle()
+        self.art_pixbuf: GdkPixbuf.Pixbuf | None = None
+        self.art_key: str | None = None
+        self.art_requested_key: str | None = None
+        self.lyrics_requested_key: str | None = None
+        self.last_lyric_index: int | None = None
+        self.lyric_anim_start = 0.0
+
+        self.hover = False
+        self.pointer: tuple[float, float] | None = None
+        self.hover_btn: str | None = None
+        self.auto_expand_until = 0.0
+        self.clock_minute = time.localtime().tm_min
+        self.clock_text = time.strftime("%H:%M")
+        self.date_text = time.strftime("%A, %d %B")
+
+        self.w_anim = Anim(float(IDLE_W))
+        self.h_anim = Anim(float(COMPACT_H))
+        self.r_anim = Anim(23.0)
+        self.expanded_anim = Anim(0.0)
+        self.compact_w_anim = Anim(float(IDLE_W))
+
+        self.island_area: Gtk.DrawingArea | None = None
+        self.island_win: Gtk.Window | None = None
+        self.island_region: tuple[int, int, int, int] | None = None
+        self.monitor_w = 1920
+        self.monitors: list[Gdk.Monitor] = []
+
+    @staticmethod
+    def _mtime(path: Path) -> float:
+        try:
+            return path.stat().st_mtime
+        except OSError:
+            return 0.0
+
+    @staticmethod
+    def _read_lyrics_toggle() -> bool:
+        try:
+            return LYRICS_TOGGLE_FILE.read_text().strip() not in ("0", "off", "false", "no")
+        except OSError:
+            return True
+
+    # ---------------------------------------------------------------- GTK ---
+    def do_activate(self):
+        display = Gdk.Display.get_default()
+        if display is None:
+            return
+        css = Gtk.CssProvider()
+        try:
+            css.load_from_data("window.m3-layer { background-color: transparent; }")
+            Gtk.StyleContext.add_provider_for_display(
+                display, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        except Exception:
+            pass
+
+        monitors = display.get_monitors()
+        self.monitors = [monitors.get_item(i) for i in range(monitors.get_n_items())]
+        if self.monitors:
+            geo = self.monitors[0].get_geometry()
+            self.monitor_w = geo.width or 1920
+        self.monitor_w = max(800, self.monitor_w)
+
+        # --- island window ---
+        self.island_win = Gtk.Window(application=self)
+        self.island_win.add_css_class("m3-layer")
+        self.island_win.set_decorated(False)
+        self.island_win.set_resizable(False)
+        self.island_area = Gtk.DrawingArea()
+        self.island_area.set_content_width(ISLAND_WIN_W)
+        self.island_area.set_content_height(ISLAND_WIN_H)
+        self.island_area.set_draw_func(self.draw_island)
+        self.island_area.set_hexpand(True)
+        self.island_area.set_vexpand(True)
+        self.island_win.set_child(self.island_area)
+        self._init_layer(self.island_win, "mywife-island", monitor_index=0,
+                         anchors=(LayerShell.Edge.TOP,), win_w=ISLAND_WIN_W,
+                         win_h=ISLAND_WIN_H, top=8)
+
+        motion = Gtk.EventControllerMotion()
+        motion.connect("enter", self._on_enter)
+        motion.connect("leave", self._on_leave)
+        motion.connect("motion", self._on_motion)
+        self.island_area.add_controller(motion)
+        click = Gtk.GestureClick()
+        click.set_button(1)
+        click.connect("pressed", self._on_click)
+        self.island_area.add_controller(click)
+
+        self.island_win.present()
+
+        GLib.timeout_add(120, self._initial_regions)
+        GLib.timeout_add(120, self._first_poll)
+        GLib.timeout_add(500, self._poll_loop)
+        GLib.timeout_add(33, self._tick)
+
+    def _init_layer(self, win: Gtk.Window, namespace: str, monitor_index: int,
+                    anchors: tuple, win_w: int, win_h: int, top: int = 0):
+        LayerShell.init_for_window(win)
+        LayerShell.set_namespace(win, namespace)
+        LayerShell.set_layer(win, LayerShell.Layer.TOP)
+        for edge in anchors:
+            LayerShell.set_anchor(win, edge, True)
+        LayerShell.set_anchor(win, LayerShell.Edge.LEFT, True)
+        LayerShell.set_anchor(win, LayerShell.Edge.RIGHT, True)
+        side = max(0, (self.monitor_w - win_w) // 2)
+        LayerShell.set_margin(win, LayerShell.Edge.LEFT, side)
+        LayerShell.set_margin(win, LayerShell.Edge.RIGHT, side)
+        if top:
+            LayerShell.set_margin(win, LayerShell.Edge.TOP, top)
+        # -1 lets the surface ignore other exclusive zones, so the island can
+        # share the top strip with Waybar instead of being pushed below it.
+        LayerShell.set_exclusive_zone(win, -1)
+        LayerShell.set_keyboard_mode(win, LayerShell.KeyboardMode.NONE)
+        if monitor_index < len(self.monitors):
+            LayerShell.set_monitor(win, self.monitors[monitor_index])
+        win.set_default_size(win_w, win_h)
+
+    def _initial_regions(self):
+        self.update_island_region()
+        return False
+
+    def _first_poll(self):
+        self.poll_mpris()
+        return False
+
+    # ----------------------------------------------------------- input -----
+    def _on_enter(self, controller, x, y):
+        self.hover = True
+        self.pointer = (x, y)
+        self.hover_btn = self._button_at(x, y)
+
+    def _on_leave(self, controller):
+        self.hover = False
+        self.pointer = None
+        self.hover_btn = None
+
+    def _on_motion(self, controller, x, y):
+        self.pointer = (x, y)
+        btn = self._button_at(x, y)
+        if btn != self.hover_btn:
+            self.hover_btn = btn
+
+    def _button_at(self, x: float, y: float) -> str | None:
+        if not self.track:
+            return None
+        ex = (ISLAND_WIN_W - EXPANDED_MUSIC_W) / 2.0
+        lx, ly = x - ex, y
+        for name, (cx, cy, rad) in (("prev", BTN_PREV), ("play", BTN_PLAY), ("next", BTN_NEXT)):
+            if (lx - cx) ** 2 + (ly - cy) ** 2 <= rad * rad:
+                return name
+        return None
+
+    def _on_click(self, gesture, n_press, x, y):
+        btn = self._button_at(x, y)
+        if not self.track or not btn:
+            return
+        if btn == "play":
+            self.player_command("play-pause")
+        elif btn == "prev":
+            self.player_command("previous")
+        elif btn == "next":
+            self.player_command("next")
+
+    def player_command(self, command: str):
+        if not self.track:
+            return
+        player = self.track["player"]
+        try:
+            subprocess.Popen(["playerctl", "-p", player, command],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception:
+            pass
+        if command == "play-pause":
+            # optimistic local update so the UI responds immediately
+            if self.status == "Playing":
+                self.position_us = self.current_position_us()
+                self.position_ts = time.monotonic()
+                self.status = "Paused"
+                self.track["status"] = "Paused"
+            elif self.status == "Paused":
+                self.position_ts = time.monotonic()
+                self.status = "Playing"
+                self.track["status"] = "Playing"
+        GLib.timeout_add(220, self._poll_once)
+
+    def _poll_once(self):
+        self.poll_mpris()
+        return False
+
+    def _poll_loop(self):
+        self.poll_mpris()
+        return True
+
+    # ---------------------------------------------------------- layer -----
+    def update_island_region(self):
+        if not self.island_area:
+            return
+        region = (int(math.floor((ISLAND_WIN_W - self.w_anim.value) / 2.0)),
+                  0,
+                  int(math.ceil(self.w_anim.value)) + 1,
+                  int(math.ceil(self.h_anim.value)) + 1)
+        if region == self.island_region:
+            return
+        self.island_region = region
+        self._set_region(self.island_area, region)
+
+    @staticmethod
+    def _set_region(area: Gtk.Widget, rect: tuple[int, int, int, int]):
+        try:
+            native = area.get_native()
+            if native is None:
+                return
+            surface = native.get_surface()
+            if surface is None:
+                return
+            x, y, w, h = rect
+            surface.set_input_region(cairo.Region([cairo.RectangleInt(x, y, max(1, w), max(1, h))]))
+        except Exception:
+            pass
+
+    def _expanded_music_height(self) -> float:
+        return float(EXPANDED_MUSIC_H if self.lyrics_enabled else EXPANDED_MUSIC_NO_LYRICS_H)
+
+    # ----------------------------------------------------------- MPRIS -----
+    def poll_mpris(self):
+        now = time.monotonic()
+        if self._mtime(LYRICS_TOGGLE_FILE) != getattr(self, "_lyrics_toggle_mtime", -1.0):
+            self._lyrics_toggle_mtime = self._mtime(LYRICS_TOGGLE_FILE)
+            self.lyrics_enabled = self._read_lyrics_toggle()
+            self.queue_draws()
+        if self._mtime(COLORS_FILE) != self.pal_mtime:
+            self.pal_mtime = self._mtime(COLORS_FILE)
+            self.pal = load_palette()
+
+        players = []
+        for name in list_players():
+            info = query_player(name)
+            if info:
+                players.append(info)
+        self.players = players
+
+        selected = None
+        for info in players:
+            if info["status"] == "Playing":
+                selected = info
+                break
+        if selected is None and players:
+            selected = players[0]
+
+        if selected is None:
+            self.auto_expand_until = 0.0
+            if self.track is not None:
+                self.track = None
+                self.status = "Stopped"
+                self.length_us = 0
+                self.lyrics_lines = []
+                self.lyrics_times = []
+                self.lyrics_state = "none"
+                self.art_pixbuf = None
+                self.art_key = None
+                self.art_requested_key = None
+                self.lyrics_requested_key = None
+                self.last_lyric_index = None
+            return
+
+        if self.track is None or selected["key"] != self.track["key"]:
+            old_key = self.track["key"] if self.track else None
+            self.track = selected
+            self.status = selected["status"]
+            self.length_us = selected["length_us"]
+            self.position_us = selected["position_us"]
+            self.position_ts = now
+            self.art_pixbuf = None
+            self.art_key = None
+            self.last_lyric_index = None
+            self.lyric_anim_start = 0.0
+            if self.status == "Playing":
+                self.auto_expand_until = now + 2.8
+            self._load_lyrics(selected)
+            self._load_art(selected)
+            if old_key != selected["key"]:
+                self.queue_draws()
+        else:
+            self.status = selected["status"]
+            self.track = selected
+            self.length_us = selected["length_us"]
+            self.position_us = selected["position_us"]
+            self.position_ts = now
+            if selected["art_url"] != getattr(self, "_art_url", None):
+                self._load_art(selected)
+            # Lyrics can be toggled/reloaded
+            if self.lyrics_state == "none":
+                self._load_lyrics(selected)
+
+    def current_position_us(self, now: float | None = None) -> int:
+        now = time.monotonic() if now is None else now
+        if not self.track:
+            return 0
+        pos = self.position_us
+        if self.status == "Playing":
+            pos += (now - self.position_ts) * 1_000_000.0
+        if self.length_us > 0:
+            pos = min(pos, float(self.length_us))
+        return max(0, int(pos))
+
+    # ------------------------------------------------------- assets --------
+    def _load_lyrics(self, track: dict):
+        key = track["key"]
+        self.lyrics_requested_key = key
+        self.lyrics_state = "loading"
+        self.lyrics_lines = []
+        self.lyrics_times = []
+        self.last_lyric_index = None
+        cache = lyrics_cache_path(key)
+        if cache.exists():
+            try:
+                data = json.loads(cache.read_text())
+                if data.get("synced") and data.get("lines"):
+                    self._apply_lyrics(key, data)
+                    return
+                if data.get("checked") and data.get("source") == "lrclib":
+                    self._apply_lyrics(key, data)
+                    return
+            except Exception:
+                pass
+
+        snapshot = {k: track.get(k) for k in ("key", "title", "artist", "album", "length_us")}
+
+        def worker():
+            result = fetch_lyrics_blocking(snapshot)
+            result["checked"] = True
+            try:
+                # Do not cache network failures: retry once lrclib is reachable.
+                if result.get("source") != "none":
+                    LYRICS_CACHE.mkdir(parents=True, exist_ok=True)
+                    lyrics_cache_path(snapshot["key"]).write_text(json.dumps(result))
+            except Exception:
+                pass
+            GLib.idle_add(self._apply_lyrics, snapshot["key"], result)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _apply_lyrics(self, key: str, result: dict):
+        if not self.track or key != self.track["key"] or key != self.lyrics_requested_key:
+            return False
+        lines = result.get("lines") or []
+        if result.get("synced") and lines:
+            self.lyrics_lines = lines
+            self.lyrics_times = [float(item[0]) for item in lines]
+            self.lyrics_state = "ready"
+            self.last_lyric_index = None
+            self.queue_draws()
+        elif result.get("source") == "none":
+            self.lyrics_state = "offline"
+        else:
+            self.lyrics_state = "unsynced"
+        self.queue_draws()
+        return False
+
+    def _load_art(self, track: dict):
+        key = track["key"]
+        url = track.get("art_url") or ""
+        self._art_url = url
+        self.art_requested_key = key
+        if not url:
+            self.art_pixbuf = None
+            return
+        cache = fetch_art_blocking(url) if url.startswith("file://") else None
+
+        def load_path(path: str | None):
+            if not self.track or self.track["key"] != key:
+                return False
+            if not path or not os.path.isfile(path):
+                self.art_pixbuf = None
+                return False
+            try:
+                pb = GdkPixbuf.Pixbuf.new_from_file(path)
+                if pb is None:
+                    return False
+                max_side = 192
+                if pb.get_width() > max_side or pb.get_height() > max_side:
+                    scale = max_side / max(pb.get_width(), pb.get_height())
+                    pb = pb.scale_simple(max(1, int(pb.get_width() * scale)),
+                                         max(1, int(pb.get_height() * scale)),
+                                         GdkPixbuf.InterpType.BILINEAR)
+                self.art_pixbuf = pb
+                self.art_key = key
+                self.queue_draws()
+            except Exception:
+                self.art_pixbuf = None
+            return False
+
+        def worker():
+            path = cache or fetch_art_blocking(url)
+            GLib.idle_add(load_path, path)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    # ---------------------------------------------------------- frame -----
+    def queue_draws(self):
+        if self.island_area:
+            self.island_area.queue_draw()
+
+    def _lyric_index_at(self, pos_s: float) -> int | None:
+        if not self.lyrics_times:
+            return None
+        idx = bisect.bisect_right(self.lyrics_times, pos_s + 0.12) - 1
+        return idx
+
+    def _lyric_lines_for(self, idx: int | None) -> tuple[str, str, str]:
+        lines = self.lyrics_lines
+        if not lines:
+            return "", "", ""
+        if idx is None or idx < 0:
+            nxt = next((l[1] for l in lines if l[1]), "")
+            return "", "♪", nxt
+
+        def prev_nonempty(start: int) -> str:
+            for j in range(start, -1, -1):
+                if lines[j][1]:
+                    return lines[j][1]
+            return ""
+
+        def next_nonempty(start: int) -> str:
+            for j in range(start, len(lines)):
+                if lines[j][1]:
+                    return lines[j][1]
+            return ""
+
+        cur = lines[idx][1] if 0 <= idx < len(lines) else ""
+        prev = prev_nonempty(min(idx - 1, len(lines) - 1)) if idx > 0 else ""
+        nxt = next_nonempty(idx + 1) if idx + 1 < len(lines) else ""
+        if not cur:
+            cur = "♪"
+        return prev, cur, nxt
+
+    def _tick(self):
+        now = time.monotonic()
+        # clock / date
+        lt = time.localtime()
+        if lt.tm_min != self.clock_minute:
+            self.clock_minute = lt.tm_min
+            self.clock_text = time.strftime("%H:%M")
+            self.date_text = time.strftime("%A, %d %B")
+            self.queue_draws()
+
+        # theme reload
+        if self._mtime(COLORS_FILE) != self.pal_mtime:
+            self.pal_mtime = self._mtime(COLORS_FILE)
+            self.pal = load_palette()
+
+        playing = self.track is not None and self.status == "Playing"
+        # Lyrics stay visible in the compact pill too, so the island always
+        # auto-minimises once hover ends or the track-change preview expires.
+        expanded = self.hover or now < self.auto_expand_until
+        has_track = self.track is not None
+        if expanded:
+            if has_track:
+                tw, th, tr = EXPANDED_MUSIC_W, self._expanded_music_height(), 34.0
+            else:
+                tw, th, tr = EXPANDED_IDLE_W, EXPANDED_IDLE_H, 34.0
+        else:
+            tw = MUSIC_W if has_track else IDLE_W
+            th, tr = COMPACT_H, 23.0
+
+        prev_target = (self.w_anim.target, self.h_anim.target)
+        if (tw, th) != prev_target:
+            # Material 3: expand with emphasized-decelerate, collapse with
+            # emphasized-accelerate so exiting content clears cleanly.
+            expanding = tw > self.w_anim.target or th > self.h_anim.target
+            if expanding:
+                dur, easing = 0.38, M3_EMPHASIZED_DECEL
+            else:
+                dur, easing = 0.25, M3_EMPHASIZED_ACCEL
+            self.w_anim.set_target(tw, now, dur, easing)
+            self.h_anim.set_target(th, now, dur, easing)
+            self.r_anim.set_target(tr, now, dur, easing)
+
+        self.w_anim.update(now)
+        self.h_anim.update(now)
+        self.r_anim.update(now)
+
+        # content crossfade progress
+        exp_h = self._expanded_music_height() if has_track else EXPANDED_IDLE_H
+        prog = clamp((self.h_anim.value - COMPACT_H) / max(1.0, exp_h - COMPACT_H))
+        self.expanded_anim.value = prog
+
+        # target compact width for layout placement
+        cw = MUSIC_W if has_track else IDLE_W
+        if cw != self.compact_w_anim.target:
+            easing = (M3_EMPHASIZED_DECEL if cw > self.compact_w_anim.target
+                      else M3_EMPHASIZED_ACCEL)
+            self.compact_w_anim.set_target(cw, now, 0.30, easing)
+
+        animating = (self.w_anim.busy or self.h_anim.busy or self.r_anim.busy
+                     or self.compact_w_anim.busy)
+
+        # lyrics index / animation
+        pos_s = self.current_position_us(now) / 1_000_000.0
+        idx = self._lyric_index_at(pos_s) if playing and self.lyrics_state == "ready" else None
+        line_animating = False
+        if playing and self.lyrics_state == "ready":
+            if idx != self.last_lyric_index:
+                self.last_lyric_index = idx
+                self.lyric_anim_start = now
+            line_animating = (now - self.lyric_anim_start) < 0.30
+
+        need_island = bool(animating or playing or line_animating or self.hover
+                           or now < self.auto_expand_until)
+        if need_island and self.island_area:
+            self.island_area.queue_draw()
+
+        self.update_island_region()
+        return True
+
+    # ------------------------------------------------------- island draw ---
+    def draw_island(self, area, cr: cairo.Context, width: int, height: int):
+        # Clear the whole surface first: the layer is translucent and GTK keeps
+        # the previous frame, so old pixels would otherwise ghost through.
+        cr.save()
+        cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.set_source_rgba(0, 0, 0, 0)
+        cr.paint()
+        cr.restore()
+        pal = self.pal
+        w, h, r = self.w_anim.value, self.h_anim.value, self.r_anim.value
+        x = (ISLAND_WIN_W - w) / 2.0
+        y = 0.0
+        has_track = self.track is not None
+        exp_w = EXPANDED_MUSIC_W if has_track else EXPANDED_IDLE_W
+        exp_h = self._expanded_music_height() if has_track else EXPANDED_IDLE_H
+        prog = clamp((h - COMPACT_H) / max(1.0, exp_h - COMPACT_H))
+        # Material 3 fade-through: compact content clears quickly while the
+        # expanded card fades in with a subtle scale settle.
+        compact_alpha = 1.0 - M3_STANDARD_ACCEL(clamp(prog / 0.42))
+        expanded_alpha = M3_STANDARD_DECEL(clamp((prog - 0.20) / 0.62))
+
+        draw_card(cr, x, y, w, h, r, pal, "surface_container", 0.84)
+
+        # clip for content
+        cr.save()
+        rounded_rect(cr, x, y, w, h, r)
+        cr.clip()
+
+        # compact content
+        if compact_alpha > 0.01:
+            cr.push_group()
+            cw = MUSIC_W if has_track else IDLE_W
+            cx = (ISLAND_WIN_W - cw) / 2.0
+            self._draw_compact(cr, cx, y, cw, COMPACT_H, has_track)
+            cr.pop_group_to_source()
+            cr.paint_with_alpha(compact_alpha)
+
+        # expanded content
+        if expanded_alpha > 0.01:
+            cr.push_group()
+            ex = (ISLAND_WIN_W - exp_w) / 2.0
+            es = 0.96 + 0.04 * expanded_alpha
+            ecx = ISLAND_WIN_W / 2.0
+            cr.save()
+            cr.translate(ecx * (1.0 - es), 0.0)
+            cr.scale(es, es)
+            if has_track:
+                self._draw_expanded_music(cr, ex, y, exp_w, exp_h)
+            else:
+                self._draw_expanded_idle(cr, ex, y, exp_w, exp_h)
+            cr.restore()
+            cr.pop_group_to_source()
+            cr.paint_with_alpha(expanded_alpha)
+
+        cr.restore()
+
+    def _draw_compact(self, cr: cairo.Context, x: float, y: float, w: float, h: float,
+                      has_track: bool):
+        pal = self.pal
+        if not has_track:
+            layout = make_layout(cr, self.clock_text, 14.0, 600, width=w, align="center")
+            _, th = layout.get_pixel_size()
+            cr.save()
+            cr.set_source_rgba(*pal.rgba("on_surface", 0.94))
+            cr.move_to(x, y + (h - th) / 2.0 - 0.5)
+            PangoCairo.show_layout(cr, layout)
+            cr.restore()
+            return
+
+        # track pill: art + current lyric line + equalizer
+        draw_art(cr, self.art_pixbuf, x + 8, y + 8, 30, 9, pal, 15)
+        paused = self.status != "Playing"
+        title_col = pal.rgba("on_surface", 0.94 if not paused else 0.60)
+        title = self.track.get("title") if self.track else ""
+        lyric = self._compact_lyric(paused)
+        # text width leaves room for the equalizer
+        tw = w - 48 - 10 - 32 - 12
+        ty = y + (h - 18) / 2.0 - 0.5
+        if lyric:
+            now = time.monotonic()
+            ease = M3_EMPHASIZED_DECEL(clamp((now - self.lyric_anim_start) / 0.30))
+            col = pal.rgba("on_surface", (0.96 if not paused else 0.62) * ease)
+            draw_text(cr, lyric, x + 48 + (1.0 - ease) * 7.0, ty, 13.0, col,
+                      weight=600, width=tw, ellipsize=True)
+        else:
+            draw_text(cr, title, x + 48, ty, 13.0, title_col,
+                      weight=600, width=tw, ellipsize=True)
+        self._draw_equalizer(cr, x + w - 16 - 16, y + h / 2.0, 16.0, paused)
+
+    def _compact_lyric(self, paused: bool) -> str:
+        """Current synced lyric for the minimised pill (empty -> show title)."""
+        if not self.lyrics_enabled or self.lyrics_state != "ready" or not self.lyrics_lines:
+            return ""
+        pos_s = self.current_position_us() / 1_000_000.0
+        idx = self._lyric_index_at(pos_s)
+        _, cur, _ = self._lyric_lines_for(idx)
+        return cur or ""
+
+    def _draw_equalizer(self, cr: cairo.Context, cx: float, cy: float, height: float,
+                        paused: bool):
+        pal = self.pal
+        bars = 4
+        bw = 2.6
+        gap = 2.7
+        total_w = bars * bw + (bars - 1) * gap
+        t = time.monotonic()
+        base_x = cx - total_w / 2.0
+        for i in range(bars):
+            if paused:
+                level = (0.28, 0.5, 0.36, 0.22)[i]
+            else:
+                phase = t * 5.4 + i * 0.82
+                level = 0.22 + 0.78 * abs(math.sin(phase) * math.cos(phase * 0.47 + i * 0.6))
+                level = clamp(level, 0.18, 1.0)
+            bh = max(3.0, height * level)
+            bx = base_x + i * (bw + gap)
+            by = cy - bh / 2.0
+            col = pal.rgba("primary", 0.55 if paused else 0.95)
+            rounded_rect(cr, bx, by, bw, bh, bw / 2.0)
+            cr.set_source_rgba(*col)
+            cr.fill()
+
+    def _draw_expanded_idle(self, cr: cairo.Context, x: float, y: float, w: float, h: float):
+        pal = self.pal
+        draw_text(cr, self.clock_text, x, y + 24, 46.0, pal.rgba("on_surface", 0.97),
+                  weight=700, width=w, align="center", spacing=0.5)
+        draw_text(cr, self.date_text, x, y + 87, 13.5, pal.rgba("on_surface_variant", 0.90),
+                  weight=500, width=w, align="center")
+        draw_text(cr, "No music playing", x, y + 110, 11.5,
+                  pal.rgba("on_surface_variant", 0.62), weight=500, width=w, align="center")
+
+    def _draw_expanded_music(self, cr: cairo.Context, x: float, y: float, w: float, h: float):
+        pal = self.pal
+        track = self.track or {}
+        paused = self.status != "Playing"
+
+        # album art
+        draw_art(cr, self.art_pixbuf, x + 18, y + 18, 68, 18, pal, 28)
+
+        # text block
+        label = "PAUSED" if paused else "NOW PLAYING"
+        label_col = pal.rgba("on_surface_variant", 0.82) if paused else pal.rgba("primary", 0.95)
+        draw_text(cr, label, x + 102, y + 22, 9.5, label_col, weight=600, spacing=1.25)
+        draw_text(cr, track.get("title", ""), x + 102, y + 38, 16.5,
+                  pal.rgba("on_surface", 0.98), weight=600, width=272)
+        draw_text(cr, track.get("artist", ""), x + 102, y + 63, 12.5,
+                  pal.rgba("on_surface_variant", 0.90), weight=500, width=272)
+
+        # controls
+        self._draw_controls(cr, x, y, w, paused)
+
+        # progress
+        pos_us = self.current_position_us()
+        length_us = max(1, self.length_us)
+        frac = clamp(pos_us / length_us)
+        bar_x, bar_y, bar_w, bar_h = x + 18, y + 102, w - 36, 4.0
+        rounded_rect(cr, bar_x, bar_y, bar_w, bar_h, bar_h / 2.0)
+        cr.set_source_rgba(*pal.rgba("on_surface", 0.14))
+        cr.fill()
+        if frac > 0:
+            rounded_rect(cr, bar_x, bar_y, max(bar_h, bar_w * frac), bar_h, bar_h / 2.0)
+            cr.set_source_rgba(*pal.rgba("primary", 0.95))
+            cr.fill()
+        thumb_x = bar_x + bar_w * frac
+        cr.arc(thumb_x, bar_y + bar_h / 2.0, 4.6, 0, 2 * math.pi)
+        cr.set_source_rgba(*pal.rgba("primary", 1.0))
+        cr.fill()
+
+        draw_text(cr, fmt_time(pos_us / 1_000_000.0), x + 18, y + 111, 10.0,
+                  pal.rgba("on_surface_variant", 0.78), weight=500)
+        draw_text(cr, fmt_time(self.length_us / 1_000_000.0), x + w - 18 - 80, y + 111,
+                  10.0, pal.rgba("on_surface_variant", 0.78), weight=500, width=80, align="right")
+
+        # synced lyrics live inside the island, below the transport row
+        if not self.lyrics_enabled:
+            return
+        pos_s = pos_us / 1_000_000.0
+        lx, lw = x + 30, w - 60
+        if self.lyrics_state == "ready" and self.lyrics_lines:
+            idx = self._lyric_index_at(pos_s)
+            prev, cur, nxt = self._lyric_lines_for(idx)
+            now = time.monotonic()
+            ap = clamp((now - self.lyric_anim_start) / 0.30)
+            ease = M3_EMPHASIZED_DECEL(ap)
+            text_alpha = ease
+            slide = (1.0 - ease) * 8.0
+            if prev:
+                draw_text(cr, prev, lx, y + 131, 10.5,
+                          pal.rgba("on_surface_variant", 0.46 * text_alpha),
+                          weight=500, width=lw, align="center")
+            draw_text(cr, cur, lx, y + 146 + slide, 15.5,
+                      pal.rgba("on_surface", 0.97 * text_alpha),
+                      weight=600, width=lw, align="center")
+            if nxt:
+                draw_text(cr, nxt, lx, y + 169 + slide * 0.35, 11.5,
+                          pal.rgba("on_surface_variant", 0.62 * text_alpha),
+                          weight=500, width=lw, align="center")
+        elif self.lyrics_state == "loading":
+            draw_text(cr, "Finding lyrics…", lx, y + 152, 12.0,
+                      pal.rgba("on_surface_variant", 0.62), weight=500,
+                      width=lw, align="center")
+        elif self.lyrics_state == "unsynced":
+            draw_text(cr, "Lyrics aren't available in sync", lx, y + 152, 12.0,
+                      pal.rgba("on_surface_variant", 0.62), weight=500,
+                      width=lw, align="center")
+        elif self.lyrics_state == "offline":
+            draw_text(cr, "No synced lyrics found", lx, y + 152, 12.0,
+                      pal.rgba("on_surface_variant", 0.62), weight=500,
+                      width=lw, align="center")
+
+    def _draw_controls(self, cr: cairo.Context, x: float, y: float, w: float, paused: bool):
+        pal = self.pal
+        hover = self.hover_btn if self.hover else None
+
+        # prev
+        pcx, pcy, _ = BTN_PREV
+        if hover == "prev":
+            cr.arc(x + pcx, y + pcy, 16, 0, 2 * math.pi)
+            cr.set_source_rgba(*pal.rgba("on_surface", 0.10))
+            cr.fill()
+        draw_prev_icon(cr, x + pcx, y + pcy, 10.5, pal.rgba("on_surface", 0.92))
+
+        # play / pause
+        bcx, bcy, _ = BTN_PLAY
+        if hover == "play":
+            cr.arc(x + bcx, y + bcy, 26, 0, 2 * math.pi)
+            cr.set_source_rgba(*pal.rgba("primary", 0.18))
+            cr.fill()
+        cr.arc(x + bcx, y + bcy, 21, 0, 2 * math.pi)
+        cr.set_source_rgba(*pal.mix("primary", "on_surface", 0.10 if hover == "play" else 0.0))
+        cr.fill()
+        if paused:
+            draw_play_icon(cr, x + bcx + 1.5, y + bcy, 15.5, pal.rgba("on_primary", 1.0))
+        else:
+            draw_pause_icon(cr, x + bcx, y + bcy, 15.5, pal.rgba("on_primary", 1.0))
+
+        # next
+        ncx, ncy, _ = BTN_NEXT
+        if hover == "next":
+            cr.arc(x + ncx, y + ncy, 16, 0, 2 * math.pi)
+            cr.set_source_rgba(*pal.rgba("on_surface", 0.10))
+            cr.fill()
+        draw_next_icon(cr, x + ncx, y + ncy, 10.5, pal.rgba("on_surface", 0.92))
+
+
+def main():
+    app = M3Island()
+    signal.signal(signal.SIGINT, lambda *_: app.quit())
+    signal.signal(signal.SIGTERM, lambda *_: app.quit())
+    try:
+        signal.signal(signal.SIGUSR1, lambda *_: app.queue_draws())
+    except Exception:
+        pass
+    return app.run([sys.argv[0]])
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# mywife-theme — Material You dynamic theme switcher for this desktop.
+#
+#   mywife-theme                              re-apply the saved wallpaper + palette
+#   mywife-theme ~/Pictures/Wallpapers/x.png  theme from a new wallpaper
+#   mywife-theme --light                      switch the saved scheme to light mode
+#   mywife-theme --mode dark|light            choose dark / light / smart
+#   mywife-theme --scheme scheme-expressive   matugen scheme type
+#   mywife-theme --index 0                    source colour index in the image
+#
+# State lives in ~/.local/state/mywife-theme/. Matugen renders every template in
+# ~/.config/matugen/config.toml and its post-hook reloads the live desktop.
+set -euo pipefail
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/mywife-theme"
+CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}"
+DEFAULT_WALLPAPER="$HOME/Pictures/Wallpapers/m3-anime-rainy-window.jpg"
+mkdir -p "$STATE_DIR"
+
+wallpaper="$(cat "$STATE_DIR/wallpaper" 2>/dev/null || echo "$DEFAULT_WALLPAPER")"
+mode="$(cat "$STATE_DIR/mode" 2>/dev/null || echo dark)"
+scheme="$(cat "$STATE_DIR/scheme" 2>/dev/null || echo scheme-vibrant)"
+index="$(cat "$STATE_DIR/index" 2>/dev/null || echo 0)"
+
+usage() {
+    sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -h|--help) usage; exit 0 ;;
+        --light) mode="light"; shift ;;
+        --dark)  mode="dark"; shift ;;
+        -m|--mode)
+            [ $# -ge 2 ] || { echo "mywife-theme: --mode needs a value" >&2; exit 1; }
+            mode="$2"; shift 2 ;;
+        -t|--scheme|--type)
+            [ $# -ge 2 ] || { echo "mywife-theme: --scheme needs a value" >&2; exit 1; }
+            scheme="$2"; shift 2 ;;
+        -i|--index|--source-color-index)
+            [ $# -ge 2 ] || { echo "mywife-theme: --index needs a value" >&2; exit 1; }
+            index="$2"; shift 2 ;;
+        --) shift; break ;;
+        -*)
+            echo "mywife-theme: unknown option: $1" >&2
+            usage >&2
+            exit 1 ;;
+        *)
+            wallpaper="$1"; shift ;;
+    esac
+done
+
+case "$wallpaper" in
+    "~/"*) wallpaper="$HOME/${wallpaper#\~/}" ;;
+esac
+
+if [ ! -f "$wallpaper" ]; then
+    echo "mywife-theme: wallpaper not found: $wallpaper" >&2
+    exit 1
+fi
+wallpaper="$(realpath "$wallpaper")"
+
+case "$mode" in
+    dark|light|smart) ;;
+    *) echo "mywife-theme: invalid mode '$mode' (use dark, light or smart)" >&2; exit 1 ;;
+esac
+
+case "$scheme" in
+    scheme-*) ;;
+    *) scheme="scheme-$scheme" ;;
+esac
+
+printf '%s\n' "$wallpaper" > "$STATE_DIR/wallpaper"
+printf '%s\n' "$mode" > "$STATE_DIR/mode"
+printf '%s\n' "$scheme" > "$STATE_DIR/scheme"
+printf '%s\n' "$index" > "$STATE_DIR/index"
+
+# Render every template, then run the reload hook (index 99).
+if ! matugen image "$wallpaper" \
+    -c "$CONFIG_DIR/matugen/config.toml" \
+    --mode "$mode" \
+    --type "$scheme" \
+    --source-color-index "$index" \
+    -j hex > "$STATE_DIR/colors.json"; then
+    echo "mywife-theme: matugen failed" >&2
+    exit 1
+fi
+
+python3 - "$STATE_DIR/colors.json" <<'PY' 2>/dev/null || true
+import json, sys
+try:
+    colors = json.load(open(sys.argv[1]))["colors"]
+    print("Material You palette:")
+    for role in ("primary", "secondary", "tertiary", "surface", "surface_container_high", "on_surface"):
+        print(f"  {role:24s} {colors[role]['default']['color']}")
+except Exception:
+    pass
+PY
+
+if command -v notify-send >/dev/null 2>&1; then
+    notify-send -a "Material You" -i "$wallpaper" "Theme updated" \
+        "$(basename "$wallpaper") · $mode · ${scheme#scheme-}" >/dev/null 2>&1 || true
+fi

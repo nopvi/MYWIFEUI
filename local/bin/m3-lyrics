@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Toggle synced lyrics inside the mywife-island dynamic island.
+#   on  -> island stays expanded and shows three synced lyric lines while music plays
+#   off -> island collapses back to the compact pill and hides lyrics
+# Usage: mywife-lyrics [toggle|on|off|status]
+set -euo pipefail
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/mywife-theme"
+FILE="$STATE_DIR/lyrics"
+mkdir -p "$STATE_DIR"
+
+current="$(cat "$FILE" 2>/dev/null || echo 1)"
+case "${1:-toggle}" in
+    on)    value=1 ;;
+    off)   value=0 ;;
+    toggle) if [ "$current" = "1" ]; then value=0; else value=1; fi ;;
+    status) if [ "$current" = "1" ]; then echo on; else echo off; fi; exit 0 ;;
+    *)
+        echo "usage: mywife-lyrics [toggle|on|off|status]" >&2
+        exit 1
+        ;;
+esac
+
+printf '%s\n' "$value" > "$FILE"
+if command -v notify-send >/dev/null 2>&1; then
+    if [ "$value" = "1" ]; then
+        notify-send -a "Lyrics" -i audio-x-generic "Island lyrics on" "Synced lyrics will appear inside the dynamic island" >/dev/null 2>&1 || true
+    else
+        notify-send -a "Lyrics" -i audio-x-generic "Island lyrics off" "The island stays compact while music plays" >/dev/null 2>&1 || true
+    fi
+fi
