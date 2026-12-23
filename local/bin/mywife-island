@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""mywife-island — a Material 3 dynamic island with synced lyrics.
+"""mywife-island — a Noctalia Shell dynamic island with synced lyrics.
 
 Top-centre pill shows the clock, or the current MPRIS track with a synced
 lyric line and an animated equalizer. It auto-minimises back to that compact
@@ -166,7 +166,7 @@ def _bezier_axis(t: float, p1: float, p2: float) -> float:
 
 
 def cubic_bezier(x1: float, y1: float, x2: float, y2: float):
-    """CSS-compatible cubic-bezier easing solver (Material 3 tokens)."""
+    """CSS-compatible cubic-bezier easing solver (Noctalia motion tokens)."""
     def ease(t: float) -> float:
         t = clamp(t)
         if t <= 0.0:
@@ -199,7 +199,7 @@ def cubic_bezier(x1: float, y1: float, x2: float, y2: float):
     return ease
 
 
-# Material 3 easing tokens
+# Noctalia motion tokens
 M3_EMPHASIZED_DECEL = cubic_bezier(0.05, 0.7, 0.1, 1.0)
 M3_EMPHASIZED_ACCEL = cubic_bezier(0.3, 0.0, 0.8, 0.15)
 M3_STANDARD = cubic_bezier(0.2, 0.0, 0.0, 1.0)
@@ -1153,7 +1153,7 @@ class M3Island(Gtk.Application):
 
         prev_target = (self.w_anim.target, self.h_anim.target)
         if (tw, th) != prev_target:
-            # Material 3: expand with emphasized-decelerate, collapse with
+            # Noctalia: expand with emphasized-decelerate, collapse with
             # emphasized-accelerate so exiting content clears cleanly.
             expanding = tw > self.w_anim.target or th > self.h_anim.target
             if expanding:
@@ -1218,7 +1218,7 @@ class M3Island(Gtk.Application):
         exp_w = EXPANDED_MUSIC_W if has_track else EXPANDED_IDLE_W
         exp_h = self._expanded_music_height() if has_track else EXPANDED_IDLE_H
         prog = clamp((h - COMPACT_H) / max(1.0, exp_h - COMPACT_H))
-        # Material 3 fade-through: compact content clears quickly while the
+        # Noctalia fade-through: compact content clears quickly while the
         # expanded card fades in with a subtle scale settle.
         compact_alpha = 1.0 - M3_STANDARD_ACCEL(clamp(prog / 0.42))
         expanded_alpha = M3_STANDARD_DECEL(clamp((prog - 0.20) / 0.62))

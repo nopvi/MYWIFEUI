@@ -1,5 +1,5 @@
 /* ==========================================================================
-   M3UI 3D showcase
+   MYWIFEUI 3D showcase — Noctalia Shell inspired
    Real desktop captures as floating layers in a Three.js r170 scene
    (vendored locally, no build step). Drag to orbit, click a layer to focus.
    ========================================================================== */
@@ -21,9 +21,7 @@ function showFallback(message) {
   if (loading) loading.hidden = true;
 }
 
-function clamp(value, min, max) {
-  return Math.min(max, Math.max(min, value));
-}
+function clamp(value, min, max) { return Math.min(max, Math.max(min, value)); }
 
 async function initShowcase() {
   const canvas = document.querySelector("#showcase-canvas");
@@ -32,27 +30,13 @@ async function initShowcase() {
   if (!canvas || !wrap) return;
 
   let THREE;
-  try {
-    THREE = await import("./vendor/three.module.min.js");
-  } catch (error) {
-    console.error("M3UI showcase: failed to load Three.js", error);
-    showFallback("The 3D engine could not be loaded, so here is a flat capture instead.");
-    return;
-  }
+  try { THREE = await import("./vendor/three.module.min.js"); }
+  catch (error) { console.error("MYWIFEUI showcase: failed to load Three.js", error); showFallback("The 3D engine could not be loaded, so here is a flat capture instead."); return; }
 
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({
-      canvas,
-      antialias: true,
-      alpha: true,
-      powerPreference: "high-performance",
-    });
-  } catch (error) {
-    console.warn("M3UI showcase: WebGL unavailable", error);
-    showFallback("WebGL is unavailable in this browser, so here is a flat capture instead.");
-    return;
-  }
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+  } catch (error) { console.warn("MYWIFEUI showcase: WebGL unavailable", error); showFallback("WebGL is unavailable in this browser, so here is a flat capture instead."); return; }
 
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -76,8 +60,8 @@ async function initShowcase() {
       rotation: [0, 0, 0],
       view: "desktop",
       order: 10,
-      glowColor: 0x6f4bff,
-      glowOpacity: 0.46,
+      glowColor: 0xffd54b,
+      glowOpacity: 0.4,
     },
     island: {
       id: "island",
@@ -88,8 +72,8 @@ async function initShowcase() {
       rotation: [0.025, 0.1, -0.008],
       view: "island",
       order: 20,
-      glowColor: 0xcdbdff,
-      glowOpacity: 0.5,
+      glowColor: 0x10f2c1,
+      glowOpacity: 0.45,
     },
     panel: {
       id: "panel",
@@ -100,8 +84,8 @@ async function initShowcase() {
       rotation: [-0.012, -0.14, 0.006],
       view: "quick",
       order: 22,
-      glowColor: 0x8e6cff,
-      glowOpacity: 0.46,
+      glowColor: 0xe2f4e7,
+      glowOpacity: 0.35,
     },
     bar: {
       id: "bar",
@@ -112,15 +96,15 @@ async function initShowcase() {
       rotation: [-0.035, 0.065, 0.004],
       view: "recorder",
       order: 26,
-      glowColor: 0xff9f96,
-      glowOpacity: 0.34,
+      glowColor: 0xff6b6b,
+      glowOpacity: 0.3,
     },
   };
 
   const VIEWS = {
     overview: {
       tag: "Overview",
-      text: "Four live layers: desktop wallpaper, expanded island, quick settings with the screen recorder, and the floating control bar.",
+      text: "Four live layers: the full desktop capture, expanded island, quick settings with the screen recorder, and the floating control bar.",
       focus: null,
       target: [0.1, 0.0, 0.68],
       theta: 0.055,
@@ -132,7 +116,7 @@ async function initShowcase() {
     },
     desktop: {
       tag: "Desktop",
-      text: "The full 1920 × 1080 capture: rainy-window wallpaper, Waybar workspace and status pills, and the compact clock island.",
+      text: "The full 1920 × 1080 capture: Kafka wallpaper, Waybar workspace and status pills, and the compact clock island.",
       focus: "desktop",
       target: LAYERS.desktop.position,
       theta: 0.02,
@@ -143,7 +127,7 @@ async function initShowcase() {
       extra: 0.15,
     },
     island: {
-      tag: "Dynamic island",
+      tag: "Dynamic Island",
       text: "The expanded 520 × 204 layer: album art, transport controls, progress bar and three synced lyric lines for The Script.",
       focus: "island",
       target: LAYERS.island.position,
@@ -155,7 +139,7 @@ async function initShowcase() {
       extra: 0.15,
     },
     quick: {
-      tag: "Quick settings",
+      tag: "Quick Settings",
       text: "The 405 × 759 quick panel: Wi-Fi, Bluetooth, sound, display, battery, Do Not Disturb and the screen recorder detail with three audio sources.",
       focus: "panel",
       target: LAYERS.panel.position,
@@ -167,7 +151,7 @@ async function initShowcase() {
       extra: 0.15,
     },
     recorder: {
-      tag: "Recorder bar",
+      tag: "Recorder Bar",
       text: "The floating 304 × 60 bar: REC timer, audio source icon, pause/resume and stop controls that stay clickable above the panel.",
       focus: "bar",
       target: LAYERS.bar.position,
@@ -186,13 +170,10 @@ async function initShowcase() {
 
   function makeRadialTexture(size, stops, solid = false) {
     const c = document.createElement("canvas");
-    c.width = size;
-    c.height = size;
+    c.width = size; c.height = size;
     const ctx = c.getContext("2d");
-    if (solid) {
-      ctx.fillStyle = "#fff";
-      ctx.fillRect(0, 0, size, size);
-    } else {
+    if (solid) { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, size, size); }
+    else {
       const gradient = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
       gradient.addColorStop(0, stops[0]);
       gradient.addColorStop(0.35, stops[1]);
@@ -207,24 +188,9 @@ async function initShowcase() {
     return texture;
   }
 
-  const haloTexture = makeRadialTexture(256, [
-    "rgba(255,255,255,0.92)",
-    "rgba(255,255,255,0.46)",
-    "rgba(255,255,255,0.12)",
-    "rgba(255,255,255,0)",
-  ]);
-  const shadowTexture = makeRadialTexture(256, [
-    "rgba(0,0,0,0.72)",
-    "rgba(0,0,0,0.42)",
-    "rgba(0,0,0,0.10)",
-    "rgba(0,0,0,0)",
-  ]);
-  const dotTexture = makeRadialTexture(64, [
-    "rgba(255,255,255,1)",
-    "rgba(255,255,255,0.65)",
-    "rgba(255,255,255,0.12)",
-    "rgba(255,255,255,0)",
-  ]);
+  const haloTexture = makeRadialTexture(256, ["rgba(255,255,255,0.92)", "rgba(255,255,255,0.46)", "rgba(255,255,255,0.12)", "rgba(255,255,255,0)"]);
+  const shadowTexture = makeRadialTexture(256, ["rgba(0,0,0,0.72)", "rgba(0,0,0,0.42)", "rgba(0,0,0,0.10)", "rgba(0,0,0,0)"]);
+  const dotTexture = makeRadialTexture(64, ["rgba(255,255,255,1)", "rgba(255,255,255,0.65)", "rgba(255,255,255,0.12)", "rgba(255,255,255,0)"]);
 
   /* ------------------------------------------------------------------------
      Backdrop: shadow, ambient glow, floating particles
@@ -235,14 +201,7 @@ async function initShowcase() {
 
   const shadow = new THREE.Mesh(
     new THREE.PlaneGeometry(16.5, 10.5),
-    new THREE.MeshBasicMaterial({
-      map: shadowTexture,
-      transparent: true,
-      opacity: 0.62,
-      depthWrite: false,
-      depthTest: false,
-      toneMapped: false,
-    }),
+    new THREE.MeshBasicMaterial({ map: shadowTexture, transparent: true, opacity: 0.55, depthWrite: false, depthTest: false, toneMapped: false })
   );
   shadow.position.set(0, -0.25, -1.5);
   shadow.renderOrder = -20;
@@ -250,16 +209,7 @@ async function initShowcase() {
 
   const ambientGlow = new THREE.Mesh(
     new THREE.PlaneGeometry(17, 10),
-    new THREE.MeshBasicMaterial({
-      map: haloTexture,
-      color: 0x5b2bd6,
-      transparent: true,
-      opacity: 0.5,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      depthTest: false,
-      toneMapped: false,
-    }),
+    new THREE.MeshBasicMaterial({ map: haloTexture, color: 0x0f1024, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false })
   );
   ambientGlow.position.set(0.4, 0.1, -1.1);
   ambientGlow.renderOrder = -15;
@@ -267,16 +217,7 @@ async function initShowcase() {
 
   const secondaryGlow = new THREE.Mesh(
     new THREE.PlaneGeometry(8, 5.5),
-    new THREE.MeshBasicMaterial({
-      map: haloTexture,
-      color: 0xe6b7e8,
-      transparent: true,
-      opacity: 0.2,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      depthTest: false,
-      toneMapped: false,
-    }),
+    new THREE.MeshBasicMaterial({ map: haloTexture, color: 0x10f2c1, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false })
   );
   secondaryGlow.position.set(3.2, -1.8, -0.9);
   secondaryGlow.renderOrder = -14;
@@ -284,12 +225,7 @@ async function initShowcase() {
 
   function seededRandom(seed) {
     let value = seed >>> 0;
-    return () => {
-      value = (value + 0x6d2b79f5) | 0;
-      let t = Math.imul(value ^ (value >>> 15), 1 | value);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
+    return () => { value = (value + 0x6d2b79f5) | 0; let t = Math.imul(value ^ (value >>> 15), 1 | value); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   }
   const random = seededRandom(20261223);
 
@@ -302,25 +238,14 @@ async function initShowcase() {
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    const material = new THREE.PointsMaterial({
-      size,
-      map: dotTexture,
-      color,
-      transparent: true,
-      opacity,
-      depthWrite: false,
-      depthTest: false,
-      blending: THREE.AdditiveBlending,
-      sizeAttenuation: true,
-      toneMapped: false,
-    });
+    const material = new THREE.PointsMaterial({ size, map: dotTexture, color, transparent: true, opacity, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, toneMapped: false });
     const points = new THREE.Points(geometry, material);
     points.renderOrder = 40;
     return points;
   }
 
-  const dustA = createDust(110, 0.085, 0xcdbdff, 0.72, [19, 10, 6, 0.6]);
-  const dustB = createDust(48, 0.15, 0xe6b7e8, 0.5, [17, 9, 5.5, 0.9]);
+  const dustA = createDust(110, 0.085, 0xffd54b, 0.65, [19, 10, 6, 0.6]);
+  const dustB = createDust(48, 0.15, 0x10f2c1, 0.45, [17, 9, 5.5, 0.9]);
   scene.add(dustA, dustB);
 
   /* ------------------------------------------------------------------------
@@ -342,13 +267,9 @@ async function initShowcase() {
         texture.generateMipmaps = true;
         texture.needsUpdate = true;
         return [layer.id, texture];
-      }),
+      })
     );
-  } catch (error) {
-    console.error("M3UI showcase: failed to load layer textures", error);
-    showFallback("The layer captures could not be loaded, so here is a flat capture instead.");
-    return;
-  }
+  } catch (error) { console.error("MYWIFEUI showcase: failed to load layer textures", error); showFallback("The layer captures could not be loaded, so here is a flat capture instead."); return; }
 
   const textureMap = Object.fromEntries(loadedTextures);
   const layers = [];
@@ -363,14 +284,8 @@ async function initShowcase() {
     const geometry = new THREE.PlaneGeometry(definition.width, definition.height);
 
     const haloMaterial = new THREE.MeshBasicMaterial({
-      map: haloTexture,
-      color: definition.glowColor,
-      transparent: true,
-      opacity: definition.glowOpacity,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      depthTest: false,
-      toneMapped: false,
+      map: haloTexture, color: definition.glowColor, transparent: true, opacity: definition.glowOpacity,
+      blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false
     });
     const halo = new THREE.Mesh(geometry, haloMaterial);
     halo.scale.set(1.45, 1.62, 1);
@@ -379,13 +294,8 @@ async function initShowcase() {
     group.add(halo);
 
     const material = new THREE.MeshBasicMaterial({
-      map: texture,
-      transparent: true,
-      opacity: 1,
-      depthWrite: false,
-      depthTest: false,
-      side: THREE.DoubleSide,
-      toneMapped: false,
+      map: texture, transparent: true, opacity: 1, depthWrite: false, depthTest: false,
+      side: THREE.DoubleSide, toneMapped: false
     });
     const mesh = new THREE.Mesh(geometry, material);
     mesh.renderOrder = definition.order;
@@ -393,18 +303,9 @@ async function initShowcase() {
     group.add(mesh);
 
     layers.push({
-      id: definition.id,
-      definition,
-      group,
-      mesh,
-      material,
-      haloMaterial,
-      baseOpacity: 1,
-      baseGlow: definition.glowOpacity,
-      currentScale: 1,
-      currentLift: 0,
-      currentOpacity: 1,
-      currentGlow: definition.glowOpacity,
+      id: definition.id, definition, group, mesh, material, haloMaterial,
+      baseOpacity: 1, baseGlow: definition.glowOpacity,
+      currentScale: 1, currentLift: 0, currentOpacity: 1, currentGlow: definition.glowOpacity,
       homeZ: definition.position[2],
     });
   });
@@ -414,18 +315,8 @@ async function initShowcase() {
      ------------------------------------------------------------------------ */
 
   const initialView = VIEWS.overview;
-  const cam = {
-    theta: initialView.theta,
-    phi: initialView.phi,
-    radius: 10.5,
-    target: new THREE.Vector3(...initialView.target),
-  };
-  const goal = {
-    theta: cam.theta,
-    phi: cam.phi,
-    radius: cam.radius,
-    target: cam.target.clone(),
-  };
+  const cam = { theta: initialView.theta, phi: initialView.phi, radius: 10.5, target: new THREE.Vector3(...initialView.target) };
+  const goal = { theta: cam.theta, phi: cam.phi, radius: cam.radius, target: cam.target.clone() };
 
   let currentView = null;
   let focusId = null;
@@ -465,7 +356,7 @@ async function initShowcase() {
     camera.position.set(
       cam.target.x + cam.radius * sinPhi * Math.sin(cam.theta),
       cam.target.y + cam.radius * Math.cos(cam.phi),
-      cam.target.z + cam.radius * sinPhi * Math.cos(cam.theta),
+      cam.target.z + cam.radius * sinPhi * Math.cos(cam.theta)
     );
     camera.lookAt(cam.target);
     camera.updateMatrixWorld();
@@ -474,16 +365,8 @@ async function initShowcase() {
   function setAutoOrbit(enabled) {
     autoOrbit = Boolean(enabled);
     if (autoOrbitButton) autoOrbitButton.setAttribute("aria-pressed", String(autoOrbit));
-    if (autoOrbit) {
-      viewBaseTheta = cam.theta;
-      viewBasePhi = cam.phi;
-      goal.theta = cam.theta;
-      goal.phi = cam.phi;
-      orbitPhase = 0;
-    } else {
-      goal.theta = cam.theta;
-      goal.phi = cam.phi;
-    }
+    if (autoOrbit) { viewBaseTheta = cam.theta; viewBasePhi = cam.phi; goal.theta = cam.theta; goal.phi = cam.phi; orbitPhase = 0; }
+    else { goal.theta = cam.theta; goal.phi = cam.phi; }
   }
 
   function setView(name, instant = false) {
@@ -557,11 +440,7 @@ async function initShowcase() {
     dragStartTheta = goal.theta;
     dragStartPhi = goal.phi;
     if (event.pointerType === "mouse") setHovered(null);
-    try {
-      canvas.setPointerCapture(event.pointerId);
-    } catch (error) {
-      /* pointer capture is optional */
-    }
+    try { canvas.setPointerCapture(event.pointerId); } catch (e) {}
   });
 
   canvas.addEventListener("pointermove", (event) => {
@@ -571,9 +450,6 @@ async function initShowcase() {
       if (!pointerMoved && Math.hypot(dx, dy) > 5) {
         pointerMoved = true;
         wrap.classList.add("dragging");
-        if (autoOrbit) setAutoOrbit(false);
-        dragStartTheta = goal.theta;
-        dragStartPhi = goal.phi;
       }
       if (pointerMoved) {
         goal.theta = clamp(dragStartTheta - dx * 0.0052, -1.08, 1.08);
@@ -581,10 +457,7 @@ async function initShowcase() {
       }
       return;
     }
-    if (event.pointerType === "mouse") {
-      updatePointerNdc(event);
-      setHovered(pickLayer());
-    }
+    if (event.pointerType === "mouse") { updatePointerNdc(event); setHovered(pickLayer()); }
   });
 
   function endPointer(event, cancelled = false) {
@@ -594,33 +467,21 @@ async function initShowcase() {
     pointerMoved = false;
     dragPointerId = null;
     wrap.classList.remove("dragging");
-    try {
-      if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
-    } catch (error) {
-      /* pointer capture is optional */
-    }
+    try { if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId); } catch (e) {}
     if (cancelled) return;
 
     if (!wasDrag) {
       updatePointerNdc(event);
       const picked = pickLayer();
-      if (picked && LAYERS[picked]) {
-        setView(LAYERS[picked].view);
-      } else if (currentView !== "overview") {
-        setView("overview");
-      }
+      if (picked && LAYERS[picked]) setView(LAYERS[picked].view);
+      else if (currentView !== "overview") setView("overview");
     }
-    if (event.pointerType === "mouse") {
-      updatePointerNdc(event);
-      setHovered(pointerDown ? null : pickLayer());
-    }
+    if (event.pointerType === "mouse") { updatePointerNdc(event); setHovered(pointerDown ? null : pickLayer()); }
   }
 
   canvas.addEventListener("pointerup", (event) => endPointer(event));
   canvas.addEventListener("pointercancel", (event) => endPointer(event, true));
-  canvas.addEventListener("pointerleave", () => {
-    if (!pointerDown) setHovered(null);
-  });
+  canvas.addEventListener("pointerleave", () => { if (!pointerDown) setHovered(null); });
 
   canvas.addEventListener("keydown", (event) => {
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
@@ -633,9 +494,7 @@ async function initShowcase() {
     }
   });
 
-  viewChips.forEach((chip) => {
-    chip.addEventListener("click", () => setView(chip.dataset.view));
-  });
+  viewChips.forEach((chip) => chip.addEventListener("click", () => setView(chip.dataset.view)));
   autoOrbitButton?.addEventListener("click", () => setAutoOrbit(!autoOrbit));
 
   /* ------------------------------------------------------------------------
@@ -650,25 +509,14 @@ async function initShowcase() {
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    if (currentView) {
-      goal.radius = radiusForCurrentView();
-      if (reduceMotion) cam.radius = goal.radius;
-    }
+    if (currentView) { goal.radius = radiusForCurrentView(); if (reduceMotion) cam.radius = goal.radius; }
   }
 
-  if ("ResizeObserver" in window) {
-    const observer = new ResizeObserver(resize);
-    observer.observe(wrap);
-  } else {
-    window.addEventListener("resize", resize);
-  }
+  if ("ResizeObserver" in window) { const observer = new ResizeObserver(resize); observer.observe(wrap); }
+  else { window.addEventListener("resize", resize); }
 
   if ("IntersectionObserver" in window) {
-    const visibilityObserver = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        isVisible = entry.isIntersecting;
-      });
-    }, { threshold: 0.02 });
+    const visibilityObserver = new IntersectionObserver((entries) => { entries.forEach((entry) => { isVisible = entry.isIntersecting; }); }, { threshold: 0.02 });
     visibilityObserver.observe(wrap);
   }
   document.addEventListener("visibilitychange", () => {
@@ -703,8 +551,8 @@ async function initShowcase() {
       dustA.position.y = Math.sin(time * 0.26) * 0.14;
       dustB.rotation.y = -Math.sin(time * 0.055 + 0.8) * 0.13;
       dustB.position.y = Math.cos(time * 0.21) * 0.12;
-      ambientGlow.material.opacity = 0.48 + Math.sin(time * 0.5) * 0.055;
-      secondaryGlow.material.opacity = 0.19 + Math.cos(time * 0.42) * 0.04;
+      ambientGlow.material.opacity = 0.55 + Math.sin(time * 0.5) * 0.06;
+      secondaryGlow.material.opacity = 0.17 + Math.cos(time * 0.42) * 0.04;
     }
   }
 

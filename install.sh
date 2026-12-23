@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MYWIFEUI Installer — Kafka (Honkai: Star Rail) Material 3 Desktop for Hyprland
+# MYWIFEUI Installer — Noctalia Shell (Kafka) Desktop for Hyprland
 #
 #   ./install.sh              install everything (backup, copy, theme, restart)
 #   ./install.sh --deps       install pacman packages from packages.txt
@@ -124,7 +124,7 @@ mkdir -p "$HOME_DIR/Videos/Recordings"
 # --- 7. Replace @HOME@ placeholders in installed copies ---
 log "Filling in @HOME@ placeholders..."
 python3 - "$HOME_DIR" <<'PY' 2>/dev/null || true
-import sys, pathlib
+import sys, pathlib, os
 home = sys.argv[1]
 for root, _, files in os.walk(os.path.join(home, ".config")):
     for f in files:
@@ -144,11 +144,10 @@ for root, _, files in os.walk(os.path.join(home, ".local", "bin")):
                 path.write_text(text.replace("@HOME@", home), encoding="utf-8")
         except Exception:
             pass
-import os
 PY
 
 # Fallback with sed for any missed files
-find "$HOME_DIR/.config" "$HOME_DIR/.local/bin" -type f -name "*.lua" -o -name "*.conf" -o -name "*.css" -o -name "*.toml" -o -name "*.ini" -o -name "*.sh" -o -name "mywife-*" 2>/dev/null | while read -r file; do
+find "$HOME_DIR/.config" "$HOME_DIR/.local/bin" -type f \( -name "*.lua" -o -name "*.conf" -o -name "*.css" -o -name "*.toml" -o -name "*.ini" -o -name "*.sh" -o -name "mywife-*" \) 2>/dev/null | while read -r file; do
     if grep -q '@HOME@' "$file" 2>/dev/null; then
         escaped_home=$(printf '%s\n' "$HOME_DIR" | sed 's/[[\.*^$()+?{|/]/\\&/g')
         sed -i "s|@HOME@|$escaped_home|g" "$file"
@@ -160,7 +159,7 @@ if [ "$DO_APPLY" = true ]; then
     if ! command -v matugen >/dev/null 2>&1; then
         warn "matugen is not installed — skipping theme generation. Run with --deps first."
     else
-        log "Generating Material You theme from Kafka wallpaper..."
+        log "Generating Noctalia theme from Kafka wallpaper..."
         if "$HOME_DIR/.local/bin/mywife-theme" "$HOME_DIR/Pictures/Wallpapers/mywife-kafka-main.png"; then
             log "Theme applied successfully."
         else
@@ -172,32 +171,41 @@ if [ "$DO_APPLY" = true ]; then
     log "Restarting Waybar, SwayNC, and launching island/quickpanel..."
     pkill -x waybar >/dev/null 2>&1 || true
     pkill -x swaync >/dev/null 2>&1 || true
-    pkill -f "mywife-island" >/dev/null 2>&1 || true
-    pkill -f "mywife-quickpanel --daemon" >/dev/null 2>&1 || true
+    pkill -f '^python3 .*/\.local/bin/mywife-island$' >/dev/null 2>&1 || true
+    pkill -f '^python3 .*/\.local/bin/mywife-quickpanel( --daemon)?$' >/dev/null 2>&1 || true
+    sleep 0.4
 
     # Remove old socket
     rm -f "/run/user/$(id -u)/mywife-quickpanel-$(id -u).sock"
 
-    # Start daemons
-    if command -v waybar >/dev/null 2>&1; then
-        setsid waybar >/dev/null 2>&1 &
-    fi
-    if command -v swaync >/dev/null 2>&1; then
-        setsid swaync >/dev/null 2>&1 &
-    fi
-    if [ -x "$HOME_DIR/.local/bin/mywife-island" ]; then
-        setsid "$HOME_DIR/.local/bin/mywife-island" >/dev/null 2>&1 &
-    fi
-    if [ -x "$HOME_DIR/.local/bin/mywife-quickpanel" ]; then
-        setsid "$HOME_DIR/.local/bin/mywife-quickpanel" --daemon >/dev/null 2>&1 &
-    fi
+    # Start daemons. The island and quick panel are GTK4 layer-shell surfaces,
+    # so they must be launched with libgtk4-layer-shell preloaded (the autostart
+    # script handles that, plus wallpaper/OSD/idle/clipboard helpers).
+    start_daemons() {
+        if [ -x "$HOME_DIR/.config/hypr/scripts/autostart.sh" ]; then
+            "$HOME_DIR/.config/hypr/scripts/autostart.sh" >/dev/null 2>&1 || true
+            return
+        fi
+        local layer_env=()
+        if [ -f /usr/lib/libgtk4-layer-shell.so ]; then
+            layer_env=(env LD_PRELOAD=/usr/lib/libgtk4-layer-shell.so GSK_RENDERER=cairo)
+        fi
+        if command -v waybar >/dev/null 2>&1; then
+            setsid waybar >/dev/null 2>&1 &
+        fi
+        if command -v swaync >/dev/null 2>&1; then
+            setsid swaync >/dev/null 2>&1 &
+        fi
+        if [ -x "$HOME_DIR/.local/bin/mywife-island" ]; then
+            setsid "${layer_env[@]}" "$HOME_DIR/.local/bin/mywife-island" >/dev/null 2>&1 &
+        fi
+        if [ -x "$HOME_DIR/.local/bin/mywife-quickpanel" ]; then
+            setsid "${layer_env[@]}" "$HOME_DIR/.local/bin/mywife-quickpanel" --daemon >/dev/null 2>&1 &
+        fi
+    }
+    start_daemons
 
-    # Run Hyprland autostart if we're in a Hyprland session
-    if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && [ -x "$HOME_DIR/.config/hypr/scripts/autostart.sh" ]; then
-        "$HOME_DIR/.config/hypr/scripts/autostart.sh" >/dev/null 2>&1 || true
-    fi
-
-    log "MYWIFEUI installed! Press Super+Q to open quick settings, Super+I for island."
+    log "MYWIFEUI (Noctalia Shell) installed! Use Super+Shift+Q for quick settings and Super+Shift+W for the screen recorder."
 else
     log "Skipping apply (--no-apply): matugen was not run and no processes were touched."
     log "Run 'mywife-theme' manually to generate the theme."

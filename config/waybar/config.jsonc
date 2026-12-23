@@ -1,17 +1,18 @@
 {
     "layer": "top",
     "position": "top",
-    "height": 46,
-    "spacing": 0,
+    "height": 42,
+    "spacing": 4,
     "margin-top": 8,
-    "margin-left": 16,
-    "margin-right": 16,
+    "margin-left": 12,
+    "margin-right": 12,
 
     "modules-left": ["custom/launcher", "hyprland/workspaces"],
-    "modules-right": ["tray", "network", "bluetooth", "pulseaudio", "backlight", "battery", "custom/power"],
+    "modules-center": ["hyprland/window"],
+    "modules-right": ["tray", "network", "bluetooth", "pulseaudio", "backlight", "battery", "custom/uptime", "custom/pacman", "custom/power"],
 
     "custom/launcher": {
-        "format": "󰣇",
+        "format": "󱂀",
         "tooltip": false,
         "on-click": "wofi --show drun",
         "on-click-right": "wofi --show run"
@@ -29,6 +30,12 @@
         }
     },
 
+    "hyprland/window": {
+        "format": "{title}",
+        "max-length": 80,
+        "tooltip": false
+    },
+
     "tray": {
         "icon-size": 16,
         "spacing": 6,
@@ -37,7 +44,7 @@
 
     "network": {
         "interval": 5,
-        "format-wifi": "{icon}",
+        "format-wifi": "󰖩 {signalStrength}%",
         "format-ethernet": "󰈀",
         "format-linked": "󰈀",
         "format-disconnected": "󰖪",
@@ -62,7 +69,7 @@
 
     "pulseaudio": {
         "format": "{icon} {volume}%",
-        "format-muted": "󰖁",
+        "format-muted": "󰝟",
         "format-icons": {
             "default": ["󰕿", "󰖀", "󰕾"]
         },
@@ -73,7 +80,7 @@
     },
 
     "backlight": {
-        "format": "󰃟 {percent}%",
+        "format": "󰃠 {percent}%",
         "format-icons": ["󰃞", "󰃟", "󰃠"],
         "scroll-step": 5,
         "on-scroll-up": "swayosd-client --brightness raise",
@@ -94,6 +101,24 @@
         },
         "tooltip-format": "{timeTo}\n{capacity}% · {power}W",
         "on-click": "$HOME/.local/bin/mywife-quickpanel toggle battery"
+    },
+
+    "custom/uptime": {
+        "format": "󰔟 {uptime}",
+        "interval": 30,
+        "tooltip": true,
+        "tooltip-format": "System uptime",
+        "on-click": "kitty -e htop"
+    },
+
+    "custom/pacman": {
+        "format": "󰮯 {count}",
+        "interval": 300,
+        "exec": "checkupdates 2>/dev/null | wc -l",
+        "tooltip": true,
+        "tooltip-format": "Available updates",
+        "on-click": "kitty -e yay -Syu",
+        "on-click-right": "kitty -e yay -Syu --noconfirm"
     },
 
     "custom/power": {

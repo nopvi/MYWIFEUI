@@ -76,26 +76,58 @@ printf '%s\n' "$scheme" > "$STATE_DIR/scheme"
 printf '%s\n' "$index" > "$STATE_DIR/index"
 
 # Render every template, then run the reload hook (index 99).
+# The raw matugen JSON is normalised into the Noctalia Shell palette so the
+# GTK widgets (island + quick panel) share the exact tokens used by Waybar,
+# SwayNC, Wofi, Kitty and Hyprland.
+RAW_COLORS="$(mktemp)"
+trap 'rm -f "$RAW_COLORS"' EXIT
 if ! matugen image "$wallpaper" \
     -c "$CONFIG_DIR/matugen/config.toml" \
     --mode "$mode" \
     --type "$scheme" \
     --source-color-index "$index" \
-    -j hex > "$STATE_DIR/colors.json"; then
+    -j hex > "$RAW_COLORS"; then
     echo "mywife-theme: matugen failed" >&2
     exit 1
 fi
 
-python3 - "$STATE_DIR/colors.json" <<'PY' 2>/dev/null || true
+python3 - "$RAW_COLORS" "$STATE_DIR/colors.json" <<'PY'
 import json, sys
-try:
-    colors = json.load(open(sys.argv[1]))["colors"]
-    print("Material You palette (Kafka):")
-    for role in ("primary", "secondary", "tertiary", "surface", "surface_container_high", "on_surface"):
-        print(f"  {role:24s} {colors[role]['default']['color']}")
-except Exception:
-    pass
+NOCTALIA = {
+    "primary": "ffd54b", "on_primary": "05050f", "primary_container": "2a2408", "on_primary_container": "ffd54b",
+    "secondary": "10f2c1", "on_secondary": "05050f", "secondary_container": "052a22", "on_secondary_container": "10f2c1",
+    "tertiary": "e2f4e7", "on_tertiary": "05050f", "tertiary_container": "0a2a12", "on_tertiary_container": "e2f4e7",
+    "error": "ff6b6b", "on_error": "05050f", "error_container": "2a0d0d", "on_error_container": "ff6b6b",
+    "background": "0f1024", "on_background": "e8e8f0",
+    "surface": "111320", "on_surface": "e8e8f0", "surface_variant": "1e2030", "on_surface_variant": "9a9cb0",
+    "surface_dim": "0f1024", "surface_bright": "1e2030",
+    "surface_container_lowest": "05050f", "surface_container_low": "0d0e1c", "surface_container": "111320",
+    "surface_container_high": "171a2a", "surface_container_highest": "1e2030",
+    "outline": "1e2030", "outline_variant": "1e2030", "scrim": "05050f",
+}
+data = json.load(open(sys.argv[1]))
+colors = data.setdefault("colors", {})
+source = colors.get("source_color", {}).get("default", {}).get("color", "")
+for role, value in NOCTALIA.items():
+    entry = colors.get(role)
+    if not isinstance(entry, dict):
+        entry = {}
+        colors[role] = entry
+    default = entry.setdefault("default", {})
+    default["color"] = value
+    entry["dark"] = {**entry.get("dark", {}), "color": value}
+    entry["light"] = {**entry.get("light", {}), "color": value}
+data["noctalia"] = {"palette": "noctalia-shell", "tokens": NOCTALIA}
+json.dump(data, open(sys.argv[2], "w"), indent=2)
+print("Noctalia Shell palette (Kafka):")
+for role in ("primary", "secondary", "tertiary", "surface", "surface_container_high", "on_surface"):
+    print(f"  {role:24s} #{NOCTALIA[role]}")
+if source:
+    print(f"  wallpaper source color   {source}")
 PY
+
+# Wake the island so it picks up the freshly written colors.json right away.
+pkill -SIGUSR1 -f '^python3 .*/\.local/bin/mywife-island$' >/dev/null 2>&1 || true
 
 if command -v notify-send >/dev/null 2>&1; then
     notify-send -a "MYWIFEUI" -i "$wallpaper" "Theme updated" \

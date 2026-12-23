@@ -1,5 +1,5 @@
 -- ─────────────────────────────────────────────────────────────
---  MYWIFEUI (Kafka) Hyprland configuration
+--  Noctalia Shell (MYWIFEUI) Hyprland configuration
 --
 --  Palette + theme files are generated from the active wallpaper
 --  by matugen (see ~/.config/matugen/config.toml).

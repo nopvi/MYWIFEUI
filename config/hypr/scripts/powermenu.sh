@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Material 3 power menu (wofi dmenu)
+# Noctalia Shell power menu (wofi dmenu)
 set -u
 
 # Close the control center if it is open so the menu opens cleanly
@@ -12,7 +12,7 @@ choice="$(printf '%s\n' \
     "󰜉  Reboot" \
     "󰐥  Shut down" \
     | wofi --dmenu --insensitive --prompt "Power menu" \
-        --width 380 --height 420 --cache-file /dev/null 2>/dev/null)"
+        --width 360 --height 400 --cache-file /dev/null 2>/dev/null)"
 
 [ -n "$choice" ] || exit 0
 

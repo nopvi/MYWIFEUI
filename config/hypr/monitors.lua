@@ -1,4 +1,4 @@
--- Monitors: native 1920x1080 @ 60 Hz, 1:1 scaling (no oversized 1.5x UI).
+-- Monitors: native 1920x1080 @ 60 Hz, 1:1 scaling (Noctalia default).
 hl.monitor({
     output   = "eDP-1",
     mode     = "preferred",

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reload everything that consumes matugen-generated theme files (MYWIFEUI).
+# Reload everything that consumes matugen-generated theme files (Noctalia Shell / MYWIFEUI).
 set -u
 
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/mywife-theme"

@@ -1,4 +1,4 @@
--- Material 3 look & feel (colours come from the generated colors.lua)
+-- Noctalia Shell look & feel (colours come from the generated colors.lua)
 local c = require("colors")
 
 local function rgba(hex, alpha)
@@ -7,22 +7,22 @@ end
 
 hl.config({
     general = {
-        gaps_in  = 7,
-        gaps_out = 18,
+        gaps_in  = 6,
+        gaps_out = 14,
 
-        border_size = 2,
+        border_size = 1,
 
         col = {
-            -- Expressive Material You gradient: primary -> tertiary -> secondary
+            -- Noctalia gradient: gold -> teal -> mint
             active_border = {
                 colors = {
-                    rgba(c.primary, "ff"),
-                    rgba(c.tertiary, "ff"),
-                    rgba(c.secondary, "ff"),
+                    rgba(c.gold, "ff"),
+                    rgba(c.teal, "ff"),
+                    rgba(c.mint, "ff"),
                 },
                 angle = 45,
             },
-            inactive_border = rgba(c.outline_variant, "99"),
+            inactive_border = rgba(c.void_border, "cc"),
         },
 
         resize_on_border = true,
@@ -31,36 +31,36 @@ hl.config({
     },
 
     decoration = {
-        rounding       = 24,
-        rounding_power = 2.6,
+        rounding       = 14,
+        rounding_power = 2.8,
 
         active_opacity     = 1.0,
         inactive_opacity   = 0.96,
         fullscreen_opacity = 1.0,
 
         dim_inactive = true,
-        dim_strength = 0.12,
+        dim_strength = 0.08,
 
         shadow = {
             enabled        = true,
-            range          = 28,
+            range          = 24,
             render_power   = 3,
-            color          = rgba(c.scrim, "80"),
-            color_inactive = rgba(c.scrim, "4d"),
-            offset         = { 0, 6 },
+            color          = rgba(c.scrim, "99"),
+            color_inactive = rgba(c.scrim, "55"),
+            offset         = { 0, 4 },
             scale          = 1.0,
             sharp          = false,
         },
 
         blur = {
             enabled           = true,
-            size              = 7,
+            size              = 8,
             passes            = 3,
-            vibrancy          = 0.30,
-            vibrancy_darkness = 0.25,
-            noise             = 0.012,
-            contrast          = 0.92,
-            brightness        = 0.92,
+            vibrancy          = 0.35,
+            vibrancy_darkness = 0.28,
+            noise             = 0.015,
+            contrast          = 0.90,
+            brightness        = 0.90,
             xray              = false,
             popups            = true,
             new_optimizations = true,
@@ -90,7 +90,7 @@ hl.config({
         force_default_wallpaper     = 0,
         disable_hyprland_logo       = true,
         disable_splash_rendering    = true,
-        background_color            = rgba(c.surface, "ff"),
+        background_color            = rgba(c.void, "ff"),
         focus_on_activate           = true,
         mouse_move_enables_dpms     = true,
         key_press_enables_dpms      = true,

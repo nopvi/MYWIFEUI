@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""mywife-quickpanel — Android-style Material 3 quick settings panel.
+"""mywife-quickpanel — Noctalia Shell quick settings panel.
 
 A single full-screen layer-shell overlay with a top-right panel. Clicking the
 Wi-Fi, Bluetooth, sound, brightness or battery module in Waybar opens the panel
@@ -752,7 +752,7 @@ def cubic_bezier(x1: float, y1: float, x2: float, y2: float):
     return ease
 
 
-# Material 3 motion tokens (cubic-bezier equivalents)
+# Noctalia motion tokens (cubic-bezier equivalents)
 M3_EMPHASIZED_DECEL = cubic_bezier(0.05, 0.7, 0.1, 1.0)
 M3_EMPHASIZED_ACCEL = cubic_bezier(0.3, 0.0, 0.8, 0.15)
 M3_STANDARD = cubic_bezier(0.2, 0.0, 0.0, 1.0)
@@ -807,7 +807,7 @@ class MotionBox(Gtk.Box):
     """Gtk.Box whose child snapshot is scaled/translated around a pivot.
 
     GTK4's CSS parser accepts ``transform`` but does not apply it to widgets,
-    so Material 3 container transforms need to happen in do_snapshot().
+    so Noctalia container transforms need to happen in do_snapshot().
     """
 
     def __init__(self, orientation=Gtk.Orientation.VERTICAL, spacing: int = 0):
@@ -1332,7 +1332,7 @@ def toggle_dnd() -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Cairo-drawn Material 3 controls
+# Cairo-drawn Noctalia controls
 # ---------------------------------------------------------------------------
 
 def cairo_color(pal: dict[str, str], key: str, alpha: float = 1.0) -> tuple[float, float, float, float]:
@@ -1990,7 +1990,7 @@ class QuickPanel(Gtk.Application):
         holder.set_propagate_natural_width(False)
         holder.set_propagate_natural_height(False)
         holder.set_child(self.panel)
-        # Wrapper applies the Material 3 container transform around the
+        # Wrapper applies the Noctalia container transform around the
         # top-right anchor (the panel grows out of the status area).
         panel_motion = MotionBox(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         panel_motion.set_halign(Gtk.Align.END)
@@ -2153,7 +2153,7 @@ class QuickPanel(Gtk.Application):
         p = clamp(p)
         self.motion_p = p
         if self.panel_motion is not None:
-            # Material 3 container transform: emerge from the top-right anchor.
+            # Noctalia container transform: emerge from the top-right anchor.
             scale = 0.88 + 0.12 * p
             dy = -12.0 * (1.0 - p)
             alpha = clamp(p * 1.45)

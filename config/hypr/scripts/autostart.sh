@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MYWIFEUI (Kafka) Hyprland autostart — idempotent, safe to run repeatedly.
+# Noctalia Shell (MYWIFEUI) Hyprland autostart — idempotent, safe to run repeatedly.
 set -u
 
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/mywife-theme"

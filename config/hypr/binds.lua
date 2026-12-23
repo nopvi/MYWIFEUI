@@ -1,4 +1,4 @@
--- Keybindings — MYWIFEUI (Kafka) Hyprland binds
+-- Keybindings — Noctalia Shell (MYWIFEUI) Hyprland binds
 local mainMod = "SUPER"
 
 local home = os.getenv("HOME")
@@ -54,9 +54,7 @@ hl.bind(mainMod .. " + ALT + V",   hl.dsp.exec_cmd(scripts .. "/clipboard.sh"))
 hl.bind(mainMod .. " + ALT + L",   hl.dsp.exec_cmd(home .. "/.local/bin/mywife-lyrics toggle"))
 hl.bind(mainMod .. " + SHIFT + R", hl.dsp.exec_cmd(scripts .. "/reload-theme.sh"))
 
--- MYWIFEUI specific
-hl.bind(mainMod .. " + I",         hl.dsp.exec_cmd(home .. "/.local/bin/mywife-island toggle"))
-hl.bind(mainMod .. " + SHIFT + I", hl.dsp.exec_cmd(home .. "/.local/bin/mywife-island cycle"))
+-- Noctalia Shell specific
 hl.bind(mainMod .. " + SHIFT + Q", hl.dsp.exec_cmd(home .. "/.local/bin/mywife-quickpanel toggle"))
 hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd(home .. "/.local/bin/mywife-quickpanel show recorder"))
 
@@ -65,7 +63,7 @@ hl.bind("Print",                 hl.dsp.exec_cmd(scripts .. "/screenshot.sh regi
 hl.bind(mainMod .. " + Print",   hl.dsp.exec_cmd(scripts .. "/screenshot.sh full"))
 hl.bind(mainMod .. " + SHIFT + Print", hl.dsp.exec_cmd(scripts .. "/screenshot.sh window"))
 
--- Volume / brightness with Material You OSD
+-- Volume / brightness with Noctalia OSD
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("swayosd-client --output-volume raise"), { locked = true, repeating = true })
 hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("swayosd-client --output-volume lower"), { locked = true, repeating = true })
 hl.bind("XF86AudioMute",        hl.dsp.exec_cmd("swayosd-client --output-volume mute-toggle"), { locked = true, repeating = true })

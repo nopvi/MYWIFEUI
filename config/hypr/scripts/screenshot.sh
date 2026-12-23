@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Material 3 screenshot helper
+# Noctalia Shell screenshot helper
 #   screenshot.sh region   (default) select a region with slurp
 #   screenshot.sh full     whole monitor
 #   screenshot.sh window   active window
@@ -15,12 +15,12 @@ dir="$pics/Screenshots"
 mkdir -p "$dir"
 file="$dir/$(date +%Y-%m-%d_%H-%M-%S).png"
 
-# Match the selection overlay to the active Material palette
+# Match the selection overlay to the active Noctalia palette
 colors="$HOME/.config/hypr/colors.lua"
-primary="$(sed -n 's/^[[:space:]]*primary = "\([0-9a-fA-F]\{6\}\)".*/\1/p' "$colors" 2>/dev/null | head -n1)"
-surface="$(sed -n 's/^[[:space:]]*surface = "\([0-9a-fA-F]\{6\}\)".*/\1/p' "$colors" 2>/dev/null | head -n1)"
-primary="${primary:-78d7c2}"
-surface="${surface:-161219}"
+gold="$(sed -n 's/^[[:space:]]*gold = "\([0-9a-fA-F]\{6\}\)".*/\1/p' "$colors" 2>/dev/null | head -n1)"
+void="$(sed -n 's/^[[:space:]]*void = "\([0-9a-fA-F]\{6\}\)".*/\1/p' "$colors" 2>/dev/null | head -n1)"
+gold="${gold:-ffd54b}"
+void="${void:-0f1024}"
 
 case "$mode" in
     full)
@@ -32,7 +32,7 @@ case "$mode" in
         grim -g "$geom" "$file" || exit 1
         ;;
     region|*)
-        geom="$(slurp -b "${surface}cc" -c "${primary}ff" -w 2 2>/dev/null)" || exit 0
+        geom="$(slurp -b "${void}cc" -c "${gold}ff" -w 2 2>/dev/null)" || exit 0
         [ -n "$geom" ] || exit 0
         grim -g "$geom" "$file" || exit 1
         ;;
